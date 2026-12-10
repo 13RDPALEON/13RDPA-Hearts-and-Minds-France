@@ -1,0 +1,454 @@
+SCR_AIWorld SCR_AIWorld : "{E0A05C76552E7F58}Prefabs/AI/SCR_AIWorld.et" {
+ components {
+  NavmeshWorldComponent "{5584F30E67F617AD}" {
+   NavmeshSettings NavmeshWorld "{50FC63BEBE3973C5}" {
+    NavmeshFilesConfig BaseNavmeshFilesConfig "{6A6F398A37E91605}" {
+     NavmeshFile "{5A74D97B8DF3F94B}mapdata/navmesh/sold/sold.nmn"
+     NavmeshFileOveride {
+      ""
+     }
+    }
+   }
+  }
+  NavmeshWorldComponent "{5584F30EEFEE1223}" {
+   NavmeshSettings ChimeraNavmeshWorld "{50FC63BEBE3973C5}" {
+    NavmeshFilesConfig BaseNavmeshFilesConfig "{60CA9BE5536BF701}" {
+     NavmeshFile "{885639E5DA4F3ED0}mapdata/navmesh/btr/btr.nmn"
+     NavmeshFileOveride {
+      ""
+     }
+    }
+   }
+  }
+  NavmeshWorldComponent "{5C8C9B750D124A63}" {
+   NavmeshSettings NavmeshWorld "{5C8C9B750B60C6E2}" {
+    NavmeshFilesConfig BaseNavmeshFilesConfig "{5C90BD0EC793647D}" {
+     NavmeshFile "{207BEFD9D5DD6B05}mapdata/navmesh/low/low.nmn"
+     NavmeshFileOveride {
+      ""
+     }
+    }
+   }
+  }
+ }
+ coords 5506.389 1.375 919.009
+}
+RadioManagerEntity {
+ coords 22 0 20
+}
+PerceptionManager PerceptionManager : "{028DAEAD63E056BE}Prefabs/World/Game/PerceptionManager.et" {
+ coords 5506.389 1.375 918.009
+}
+ScriptedChatEntity : "{536D80EB494DDC43}Prefabs/MP/Campaign/CampaignMPChatEntity.et" {
+ coords 28 0 20
+}
+SCR_GameModeCampaign GameMode_HeartsAndMinds : "{B161D6A17117F6DB}Prefabs/HAM/GameMode/HAM_GameMode_Campaign.et" {
+ components {
+  HAM_AISettingsComponent "{B3DA3B3187A38F99}" {
+   m_iTRN_AISkill VETERAN
+  }
+  SCR_AdditionalGameModeSettingsComponent "{6170E11C3C452ACC}" {
+   m_bEnableTeamKillPunishment 0
+  }
+  SCR_CampaignBuildingManagerComponent "{60EC2158F48C679A}" {
+   m_fRewardCurveIncrement 1
+  }
+  SCR_GameModeHealthSettings "{5A22E11F9ACBB1DF}" {
+   m_bPermitUnconsciousVON 0
+  }
+ }
+ coords 26 0 20
+ m_bSuppliesAutoRegenerationEnabled 0
+}
+SCR_CampaignFactionManager CampaignFactionManager1 : "{F1AC26310BAE3788}Prefabs/MP/Campaign/CampaignFactionManager.et" {
+ coords 30 0 20
+ Factions {
+  SCR_CampaignFaction "{50B30C3AF4BFD934}" : "{B7E4C19A2D80F351}Configs/Factions/HAM_FR_Campaign.conf" {
+   FactionKey "FR"
+   UIInfo SCR_FactionUIInfo "{528C96127F8B6B08}" {
+    Name "13RDPA"
+    Icon "{7E08F02FFC4B12CE}UI/HAM/Factions/13RDPA_Icon.edds"
+    m_sNameUpper "13RDPA"
+   }
+   m_iPlayerLimit -1
+   m_bIsPlayable 1
+   m_sFactionFlag "{7E08F02FFC4B12CE}UI/HAM/Factions/13RDPA_Icon.edds"
+   m_eShowInWelcomeScreenOverride ALWAYSSHOW
+   m_eTeamKillKickPenaltyOverride NO_KICKS
+   m_aFriendlyFactionsIds +{
+   }
+   m_aGroupRolePresetConfigs {
+    SCR_GroupRolePresetConfig "{6176E1354DB9EE26}" {
+     m_sGroupName "India"
+     m_eGroupRole ASSAULT
+     m_sGroupFlag "{3F4F623DAF72BA54}UI/HAM/Groups/13RDPA_Group_India.edds"
+     m_iGroupSize 25
+     m_iRadioFrequency 31000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "India"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{61B08891604E86B1}" {
+     m_sGroupName "Bravo"
+     m_eGroupRole RECON
+     m_sGroupFlag "{67B18C209309EE76}UI/HAM/Groups/13RDPA_Group_Bravo.edds"
+     m_iGroupSize 8
+     m_iRadioFrequency 41000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Bravo"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{61B0889162E62027}" {
+     m_sGroupName "Alpha"
+     m_eGroupRole MACHINEGUN
+     m_sGroupFlag "{C720BBBB04F2A31F}UI/HAM/Groups/13RDPA_Group_Alpha.edds"
+     m_iGroupSize 4
+     m_iRadioFrequency 71000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Alpha"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{61B0889160C9218A}" {
+     m_sGroupName "Hotel"
+     m_eGroupRole ENGINEER
+     m_sGroupFlag "{2CA72ABCF1E4C9EF}UI/HAM/Groups/13RDPA_Group_Hotel.edds"
+     m_iGroupSize 6
+     m_iRadioFrequency 61000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Hotel"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{61B0889161340871}" {
+     m_bCanBeCreatedByPlayer 0
+    }
+    SCR_GroupRolePresetConfig "{631F062D4EB2C956}" {
+     m_sGroupName "Sierra"
+     m_eGroupRole TRANSPORT
+     m_sGroupFlag "{9D230D277A04DC44}UI/HAM/Groups/13RDPA_Group_Sierra.edds"
+     m_iGroupSize 5
+     m_iRadioFrequency 56000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Sierra"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{631EECB195B8DA90}" {
+     m_sGroupName "Game Master"
+     m_eGroupRole HELI_TRANSPORT
+     m_sGroupFlag "{73713FC1E99C2A7F}UI/HAM/Groups/13RDPA_Group_GameMaster.edds"
+     m_iGroupSize 2
+     m_iRadioFrequency 85000
+     m_eRequiredRank MAJOR
+     m_sGroupRoleName "Game Master"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{631EECB1EFF9CFB0}" {
+     m_sGroupName "Etat Major"
+     m_eGroupRole MECHANIZED
+     m_sGroupFlag "{5CCDCD64A485FF2E}UI/HAM/Groups/13RDPA_Group_EtatMajor.edds"
+     m_iGroupSize 5
+     m_iRadioFrequency 50000
+     m_eRequiredRank MAJOR
+     m_sGroupRoleName "Etat Major"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{631EECB1D1B29DE3}" {
+     m_sGroupName "Lima"
+     m_eGroupRole ANTITANK
+     m_sGroupFlag "{39120A142EFED4A1}UI/HAM/Groups/13RDPA_Group_Lima.edds"
+     m_iGroupSize 12
+     m_iRadioFrequency 46000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Lima"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{631EECB11AB76AEC}" {
+     m_bCanBeCreatedByPlayer 0
+    }
+    SCR_GroupRolePresetConfig "{65C4E784787FEC22}" {
+     m_bCanBeCreatedByPlayer 0
+    }
+    SCR_GroupRolePresetConfig "{65C4E784641CFB58}" {
+     m_bCanBeCreatedByPlayer 0
+    }
+    SCR_GroupRolePresetConfig "{6576F62B0AD17D73}" {
+     m_sGroupName "PM"
+     m_eGroupRole COMMANDER
+     m_sGroupFlag "{B0D6DB537A234A53}UI/HAM/Groups/13RDPA_Group_PM.edds"
+     m_iGroupSize 6
+     m_iRadioFrequency 52000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "PM"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupRolePresetConfig "{68C882E6F0E1EE90}" {
+     m_sGroupName "Sans Affectation"
+     m_eGroupRole RESERVES
+     m_sGroupFlag "{7375D267DA89ECEB}UI/HAM/Groups/13RDPA_Group_SansAffectation.edds"
+     m_iGroupSize 24
+     m_iRadioFrequency 51000
+     m_eRequiredRank PRIVATE
+     m_sGroupRoleName "Sans Affectation"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+   }
+   m_aPredefinedGroups {
+    SCR_GroupPreset "{6576F62B7055FA8E}" {
+     m_sGroupName "PM"
+     m_eGroupRole COMMANDER
+     m_sGroupFlag "{B0D6DB537A234A53}UI/HAM/Groups/13RDPA_Group_PM.edds"
+     m_iGroupSize 6
+     m_iRadioFrequency 52000
+    }
+    SCR_GroupRolePresetConfig "{68C882E701CAC024}" {
+     m_sGroupName "Sans Affectation"
+     m_eGroupRole RESERVES
+     m_sGroupFlag "{7375D267DA89ECEB}UI/HAM/Groups/13RDPA_Group_SansAffectation.edds"
+     m_iGroupSize 24
+     m_iRadioFrequency 51000
+     m_sGroupRoleName "Sans Affectation"
+     m_aLoadoutResources {
+      "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+     }
+     m_bCanBeCreatedByPlayer 0
+     m_bCanPlayerJoin 1
+    }
+    SCR_GroupPreset "{648EE6788B650BF2}" {
+     m_sGroupName "India"
+     m_eGroupRole ASSAULT
+     m_sGroupFlag "{3F4F623DAF72BA54}UI/HAM/Groups/13RDPA_Group_India.edds"
+     m_iGroupSize 25
+     m_iRadioFrequency 31000
+    }
+    SCR_GroupPreset "{648EE6788A5B6CDE}" {
+     m_sGroupName "Bravo"
+     m_eGroupRole RECON
+     m_sGroupFlag "{67B18C209309EE76}UI/HAM/Groups/13RDPA_Group_Bravo.edds"
+     m_iGroupSize 8
+     m_iRadioFrequency 41000
+    }
+    SCR_GroupPreset "{648EE678890BE556}" {
+     m_sGroupName "Lima"
+     m_eGroupRole ANTITANK
+     m_sGroupFlag "{39120A142EFED4A1}UI/HAM/Groups/13RDPA_Group_Lima.edds"
+     m_iGroupSize 12
+     m_iRadioFrequency 46000
+    }
+    SCR_GroupPreset "{648EE67888CA5F2C}" {
+     m_sGroupName "Hotel"
+     m_eGroupRole ENGINEER
+     m_sGroupFlag "{2CA72ABCF1E4C9EF}UI/HAM/Groups/13RDPA_Group_Hotel.edds"
+     m_iGroupSize 6
+     m_iRadioFrequency 61000
+    }
+    SCR_GroupPreset "{648EE6788781728F}" {
+     m_sGroupName "Sierra"
+     m_eGroupRole TRANSPORT
+     m_sGroupFlag "{9D230D277A04DC44}UI/HAM/Groups/13RDPA_Group_Sierra.edds"
+     m_iGroupSize 5
+     m_iRadioFrequency 56000
+    }
+    SCR_GroupPreset "{73B0133F00B7306D}" {
+     m_sGroupName "Game Master"
+     m_eGroupRole HELI_TRANSPORT
+     m_sGroupFlag "{73713FC1E99C2A7F}UI/HAM/Groups/13RDPA_Group_GameMaster.edds"
+     m_iGroupSize 2
+     m_iRadioFrequency 85000
+     m_eRequiredRank MAJOR
+    }
+    SCR_GroupPreset "{BD0F2CAFB7119FAD}" {
+     m_sGroupName "Etat Major"
+     m_eGroupRole MECHANIZED
+     m_sGroupFlag "{5CCDCD64A485FF2E}UI/HAM/Groups/13RDPA_Group_EtatMajor.edds"
+     m_iGroupSize 5
+     m_iRadioFrequency 50000
+     m_eRequiredRank MAJOR
+    }
+    SCR_GroupPreset "{0FA8C7427D562BB9}" {
+     m_sGroupName "Alpha"
+     m_eGroupRole MACHINEGUN
+     m_sGroupFlag "{C720BBBB04F2A31F}UI/HAM/Groups/13RDPA_Group_Alpha.edds"
+     m_iGroupSize 4
+     m_iRadioFrequency 71000
+    }
+   }
+   m_bCreateOnlyPredefinedGroups 1
+   m_bEnableAutoGroupCreationWhenFull 0
+   m_iFactionRadioFrequency 52000
+  }
+  SCR_CampaignFaction "{50B30C3ADB052C80}" {
+   m_bIsPlayable 0
+   m_eShowInWelcomeScreenOverride NEVERSHOW
+  }
+  SCR_CampaignFaction "{56F0C3A6336375DC}" {
+   m_bIsPlayable 0
+   m_eShowInWelcomeScreenOverride NEVERSHOW
+  }
+  SCR_CampaignFaction "{B7E4C19A2D80F353}" : "{B7E4C19A2D80F352}Configs/Factions/HAM_MEI_Campaign.conf" {
+   FactionKey "MEI"
+   m_bIsPlayable 0
+   m_eShowInWelcomeScreenOverride NEVERSHOW
+   m_aFriendlyFactionsIds +{
+   }
+  }
+  SCR_Faction "{B7E4C19A2D80F354}" : "{078966960951BF1E}Configs/Factions/MEC.conf" {
+   m_bIsPlayable 0
+   m_eShowInWelcomeScreenOverride NEVERSHOW
+  }
+  SCR_Faction "{B7E4C19A2D80F355}" : "{09727032415AC39B}Configs/Factions/USSR.conf" {
+   m_bIsPlayable 0
+   m_eShowInWelcomeScreenOverride NEVERSHOW
+  }
+ }
+}
+GenericEntity QG_JOUEUR : "{2289D6C61F1BCB75}Prefabs/Compositions/Slotted/SlotFlatSmall/Headquarters_S_Conflict_FR_01.et" {
+ coords 8576.31 1.037 2954.453
+ angles 0 -92.062 0
+}
+GenericEntity SLAVE_Maitre_Jabal_Al_Harib_RV_Depot_De_Tirsana_R100 : "{253C2F12F79B289D}Prefabs/HAM/Zones/HAM_SupplyCache.et" {
+ coords 6532.805 1.35 3179.129
+ angles 0 55.448 0
+}
+$grp GenericEntity : "{28B8CDE40D97C895}Prefabs/HAM/Zones/HAM_Slave.et" {
+ SLAVE_Maitre_Jabal_Al_Harib_Planque_Podjari_R300 {
+  Flags 0 0x1
+  coords 8573.243 1.375 1461.112
+ }
+ SLAVE_Maitre_Jabal_Al_Harib_City_Mahba_Tirsana_R200 {
+  Flags 0 0x1
+  coords 6616.024 1.375 3048.907
+ }
+ SLAVE_Maitre_Jabal_Al_Harib_City_Mahba_Sinayk_R200 {
+  Flags 0 0x1
+  coords 6963.425 1.407 4329.489
+ }
+ ZONE_MINE_CQB_PATROUILLE_R100 {
+  Flags 0 0x1
+  coords 6717.802 1.407 4355.703
+ }
+ SLAVE_Maitre_Jabal_Al_Harib_Planque_Jabal_R400 {
+  Flags 0 0x1
+  coords 6332.424 1.375 806.083
+ }
+ ZONE_MINE_CQB_PATROUILLE_R300 {
+  coords 8231.348 1.375 758.853
+ }
+}
+GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Fuel_Port_De_Podjari_R100 : "{3030A7ADD55E5E6D}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_FuelStorage_S_FR_01.et" {
+ coords 8198.561 1.375 801.41
+ angles 0 -13.758 0
+}
+SCR_LoadoutManager : "{58FBD035E53D95C1}Prefabs/MP/Campaign/CampaignLoadoutManager.et" {
+ coords 38 0 20
+ m_aPlayerLoadouts {
+  SCR_FactionPlayerLoadout "{B7E4C19A2D80F356}" {
+   m_sLoadoutName "Fusilier"
+   m_sLoadoutResource "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+   m_sAffiliatedFaction "FR"
+  }
+ }
+}
+GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Camp_Camp_De_Mahba_R100 : "{61366D745E1DA797}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatLarge/E_LivingArea_L_Conflict_FR_01.et" {
+ coords 7108.878 1.567 4306.723
+ angles -1.788 0.056 -1.791
+}
+GenericEntity SLAVE_Maitre_Jabal_Al_Harib_RP_Depot_De_Podjari_R250 : "{7178DA7410FD44E1}Prefabs/HAM/Zones/HAM_Deposit.et" {
+ coords 8483.939 1.374 1332.729
+ angles 0 115.491 0
+}
+$grp GenericEntity : "{7E42BC76C7DD77DA}Prefabs/HAM/Bases/HAM_HQBase.et" {
+ QG_Joueurs {
+  components {
+   SCR_CampaignSuppliesComponent "{5C6696724F524DA2}" {
+    m_iSupplies 3000
+   }
+   SCR_CoverageRadioComponent "{5C669673C2A82A2B}" {
+    "Encryption key" "OuiOuiBaguette"
+    Transceivers {
+     RelayTransceiver "{5C669673E8C94083}" {
+      "Transmitting Range" 3000
+     }
+    }
+   }
+   SCR_FactionAffiliationComponent "{5AFC974A2595F05D}" {
+    "faction affiliation" "FR"
+   }
+   SCR_CampaignMilitaryBaseComponent "{5AFC974A70234D1C}" {
+    m_sBaseName "QG"
+    m_sBaseNameUpper "QG"
+   }
+  }
+  coords 8576.31 1.037 2954.453
+ }
+ QG_Ennemi {
+  components {
+   SCR_CoverageRadioComponent "{5C669673C2A82A2B}" {
+    "Encryption key" "KebabSauce"
+    Transceivers {
+     RelayTransceiver "{5C669673E8C94083}" {
+      "Transmitting Range" 3000
+     }
+    }
+   }
+   SCR_FactionAffiliationComponent "{5AFC974A2595F05D}" {
+    "faction affiliation" "MEI"
+   }
+   SCR_CampaignMilitaryBaseComponent "{5AFC974A70234D1C}" {
+    m_sBaseName "QG ennemi"
+    m_sBaseNameUpper "QG ENNEMI"
+   }
+  }
+  coords 1596.647 15.498 7863.509
+ }
+}
+$grp GenericEntity : "{A45BE40E7B56D10F}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_Headquarters_S_Conflict_MEI_01.et" {
+ QG_ENNEMIE {
+  coords 1596.647 15.498 7863.509
+  angles 0 125.063 0
+ }
+ MASTER_City_Maitre_Jabal_Al_Harib_R500 {
+  coords 5941.904 133.109 2553
+ }
+}
+GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Radio_Qaryat_R300 : "{E31478564366ED2D}PrefabsEditable/Auto/Props/Military/Compositions/MEI/E_Antenna_01_MEI.et" {
+ coords 7373.86 2.028 1658.101
+}

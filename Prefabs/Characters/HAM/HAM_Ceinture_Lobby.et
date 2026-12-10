@@ -1,0 +1,15 @@
+GameEntity : "{ABAC4A7351DCC4FA}Prefabs/Characters/Vests/Ceinture_De_Combat/Ceinture_SMB.et" {
+ ID "B7E4C19A2D80F390"
+ components {
+  BaseLoadoutClothComponent "{5112706CD4157AF8}" {
+   Slots {
+    LoadoutSlotInfo Slot01 {
+     Prefab "{B7E4C19A2D80F391}Prefabs/Characters/HAM/HAM_Pouch_Grenade_Compass.et"
+    }
+    LoadoutSlotInfo Slot09 {
+     Prefab "{9E1528087D5C3439}Prefabs/Items/Equipment/Accessories/PouchSystem/Ammo_556/Pouch_Chargeur_STANAG.et"
+    }
+   }
+  }
+ }
+}
