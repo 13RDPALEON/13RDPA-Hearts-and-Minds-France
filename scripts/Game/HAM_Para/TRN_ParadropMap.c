@@ -137,6 +137,7 @@ modded class SCR_MapMenuUI
 {
 	protected Widget m_wHAMParadropBar;
 	protected ref HAM_ParadropMapHandler m_HAMParadropHandler;
+	protected bool m_bHAMParadropPad;
 
 	override void OnMenuOpen()
 	{
@@ -148,7 +149,14 @@ modded class SCR_MapMenuUI
 		if (!workspace || !GetRootWidget())
 			return;
 
-		GetGame().GetInputManager().AddActionListener("MapSelect", EActionTrigger.UP, HAM_ParadropOnMapSelect);
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+		{
+			input.AddActionListener("MapSelect", EActionTrigger.UP, HAM_ParadropOnMapSelect);
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnHAMParadropPadBack);
+			m_bHAMParadropPad = true;
+		}
+
 		m_wHAMParadropBar = workspace.CreateWidgets("{6AA33470EE000010}UI/layouts/Menu/HAM_ParadropMapBar.layout", GetRootWidget());
 		if (!m_wHAMParadropBar)
 			return;
@@ -165,9 +173,26 @@ modded class SCR_MapMenuUI
 		if (cancel)
 			cancel.AddHandler(m_HAMParadropHandler);
 
+		// Manette : focus Confirmer (A = MenuSelect) ; MapSelect place le point.
+		if (confirm)
+			HAM_MenuPad.Focus(confirm);
+		else if (take)
+			HAM_MenuPad.Focus(take);
+
 		TextWidget label = TextWidget.Cast(m_wHAMParadropBar.FindAnyWidget("PointText"));
 		if (label)
 			label.SetText(HAM_ParadropPick.PointText());
+	}
+
+	protected void OnHAMParadropPadBack()
+	{
+		if (!HAM_ParadropPick.IsPicking() || HAM_ParadropPick.IsConfirmOpen())
+			return;
+
+		HAM_ParadropPick.Cancel();
+		MenuManager menus = GetGame().GetMenuManager();
+		if (menus)
+			menus.CloseMenuByPreset(ChimeraMenuPreset.MapMenu);
 	}
 
 	override void OnMenuUpdate(float tDelta)
@@ -193,7 +218,15 @@ modded class SCR_MapMenuUI
 			m_wHAMParadropBar = null;
 		}
 
-		GetGame().GetInputManager().RemoveActionListener("MapSelect", EActionTrigger.UP, HAM_ParadropOnMapSelect);
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+		{
+			input.RemoveActionListener("MapSelect", EActionTrigger.UP, HAM_ParadropOnMapSelect);
+			if (m_bHAMParadropPad)
+				input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnHAMParadropPadBack);
+		}
+		m_bHAMParadropPad = false;
+
 		// Fermer la carte abandonne le choix. La question « Confirmer » garde le point :
 		// l'ouvrir fermait la carte et effaçait le saut avant le clic sur Confirmer.
 		if (HAM_ParadropPick.IsPicking() && !HAM_ParadropPick.IsConfirmOpen())

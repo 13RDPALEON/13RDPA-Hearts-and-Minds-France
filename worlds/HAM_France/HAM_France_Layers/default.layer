@@ -381,7 +381,37 @@ SCR_LoadoutManager : "{58FBD035E53D95C1}Prefabs/MP/Campaign/CampaignLoadoutManag
  coords 38 0 20
  m_aPlayerLoadouts {
   SCR_FactionPlayerLoadout "{B7E4C19A2D80F356}" {
-   m_sLoadoutName "Fusilier"
+   m_sLoadoutName "ALPHA"
+   m_sLoadoutResource "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_FactionPlayerLoadout "{A13D4A0200050011}" {
+   m_sLoadoutName "BRAVO"
+   m_sLoadoutResource "{A13D4A0200050001}Prefabs/Characters/HAM/Character_13RDPA_Bravo.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_FactionPlayerLoadout "{A13D4A0200050012}" {
+   m_sLoadoutName "ET"
+   m_sLoadoutResource "{A13D4A0200050002}Prefabs/Characters/HAM/Character_13RDPA_ET.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_FactionPlayerLoadout "{A13D4A0200050013}" {
+   m_sLoadoutName "GM"
+   m_sLoadoutResource "{A13D4A0200050003}Prefabs/Characters/HAM/Character_13RDPA_GM.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_FactionPlayerLoadout "{A13D4A0200050014}" {
+   m_sLoadoutName "INDIA"
+   m_sLoadoutResource "{A13D4A0200050004}Prefabs/Characters/HAM/Character_13RDPA_India.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_FactionPlayerLoadout "{A13D4A0200050015}" {
+   m_sLoadoutName "SIERRA"
+   m_sLoadoutResource "{A13D4A0200050005}Prefabs/Characters/HAM/Character_13RDPA_Sierra.et"
+   m_sAffiliatedFaction "FR"
+  }
+  SCR_PlayerArsenalLoadout "{B7E4C19A2D80F357}" {
+   m_sLoadoutName "Arsenal"
    m_sLoadoutResource "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
    m_sAffiliatedFaction "FR"
   }
@@ -415,6 +445,8 @@ $grp GenericEntity : "{7E42BC76C7DD77DA}Prefabs/HAM/Bases/HAM_HQBase.et" {
    SCR_CampaignMilitaryBaseComponent "{5AFC974A70234D1C}" {
     m_sBaseName "QG"
     m_sBaseNameUpper "QG"
+    m_iRegularSuppliesIncomeBase 0
+    m_iSuppliesArrivalInterval 0
    }
   }
   coords 8576.31 1.037 2954.453

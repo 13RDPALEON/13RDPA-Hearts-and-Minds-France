@@ -3,6 +3,55 @@
 // et de tous les mods (filtrés par le tri), tenue enregistrable sans restriction.
 //------------------------------------------------------------------------------------------------
 
+modded class SCR_ArsenalManagerComponent
+{
+	//! Les pochettes et camos AMF ne sont pas tous dans le catalogue FR. Bacon refusait alors l'enregistrement.
+	override protected bool CanSaveLoadout(int playerId, notnull GameEntity characterEntity, Faction characterFaction, SCR_ArsenalComponent arsenalComponent, bool sendNotificationOnFailed)
+	{
+		return true;
+	}
+
+	override void EOnInit(IEntity owner)
+	{
+		super.EOnInit(owner);
+
+		if (Replication.IsServer())
+			GetGame().GetCallqueue().CallLater(HAM_EnsureBaconTemplate, 800, false);
+	}
+
+	//! Le gestionnaire de tenues n'a qu'un SCR_FactionPlayerLoadout. Bacon n'accepte qu'un SCR_PlayerArsenalLoadout, donc son cache de personnage est vide.
+	protected void HAM_EnsureBaconTemplate()
+	{
+		if (!Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates)
+			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates = new map<string, ResourceName>();
+
+		ResourceName rifleman = "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et";
+		Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set("FR", rifleman);
+
+		SCR_LoadoutManager loadouts = GetGame().GetLoadoutManager();
+		if (!loadouts)
+			return;
+
+		array<ref SCR_BasePlayerLoadout> entries = loadouts.GetPlayerLoadouts();
+		foreach (SCR_BasePlayerLoadout entry : entries)
+		{
+			SCR_FactionPlayerLoadout factionLoadout = SCR_FactionPlayerLoadout.Cast(entry);
+			if (!factionLoadout)
+				continue;
+
+			string key = factionLoadout.GetFactionKey();
+			if (key.IsEmpty() || key == "FR")
+				continue;
+
+			ResourceName prefab = factionLoadout.GetDefaultLoadoutResource();
+			if (prefab.IsEmpty())
+				continue;
+
+			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set(key, prefab);
+		}
+	}
+}
+
 modded class SCR_ArsenalComponent
 {
 	override protected void EOnInit(IEntity owner)
@@ -33,10 +82,12 @@ modded class SCR_ArsenalComponent
 	protected void HAM_AlignWithBuiltArsenal()
 	{
 		m_eSupplyCostType = SCR_EArsenalSupplyCostType.DEFAULT;
-		if (GetArsenalType() != SCR_EArsenalTypes.VEHICLES)
+
+		// Ambulance et caisse médicale : le prefab n'autorise que les soins.
+		if (GetSupportedArsenalItemTypes() == SCR_EArsenalItemType.HEAL)
 			return;
 
-		// Le camion arsenal et le camion munitions n'autorisent pas les tenues. On ouvre tous les types d'objets.
+		// Le camion munitions n'a pas le mode arme, et une caisse peut omettre un type. Bacon perd alors fusils et grenades.
 		m_eSupportedArsenalItemTypes = HAM_AllItemTypes();
 		m_eSupportedArsenalItemModes = HAM_AllItemModes();
 	}
@@ -159,8 +210,13 @@ modded class SCR_ArsenalComponent
 			return false;
 
 		// GetAllArsenalItems lit déjà chaque faction, puis le catalogue commun.
+		// Beaucoup d'armes n'ont que le mode, et les grenades n'ont que le type : croiser les deux masques les retire.
+		// Seule l'ambulance (type HEAL) reste limitée aux soins.
 		array<SCR_ArsenalItem> gathered = {};
-		catalog.GetAllArsenalItems(gathered, -1, -1, -1, requiresDisplayType);
+		if (GetSupportedArsenalItemTypes() == SCR_EArsenalItemType.HEAL)
+			catalog.GetAllArsenalItems(gathered, SCR_EArsenalItemType.HEAL, -1, -1, requiresDisplayType);
+		else
+			catalog.GetAllArsenalItems(gathered, -1, -1, -1, requiresDisplayType);
 
 		filteredArsenalItems.Clear();
 		ref map<ResourceName, int> seen = new map<ResourceName, int>();
@@ -188,35 +244,43 @@ modded class SCR_ArsenalComponent
 //! L'inventaire vanilla crée une fiche pour chaque objet à chaque page. On ne le fait qu'une fois.
 class HAM_ArsenalPreview
 {
-	protected static ref array<ResourceName> s_aNames;
+	protected static ref map<string, ref array<ResourceName>> s_mNames;
 	protected static ref map<ResourceName, IEntity> s_mEntity;
 	protected static ref set<ResourceName> s_aFailed;
 
 	static void ForgetList()
 	{
-		s_aNames = null;
+		s_mNames = null;
 	}
 
 	static void Names(SCR_ArsenalComponent arsenal, notnull array<ResourceName> outNames)
 	{
-		if (!s_aNames)
+		if (!arsenal)
+			return;
+
+		string key = arsenal.GetSupportedArsenalItemTypes().ToString() + ":" + arsenal.GetSupportedArsenalItemModes().ToString();
+		if (!s_mNames)
+			s_mNames = new map<string, ref array<ResourceName>>();
+
+		array<ResourceName> cached;
+		if (!s_mNames.Find(key, cached) || !cached)
 		{
 			array<ResourceName> fresh = {};
-			if (arsenal)
-				arsenal.GetAvailablePrefabs(fresh);
-
+			arsenal.GetAvailablePrefabs(fresh);
 			if (fresh.IsEmpty())
 				return;
 
-			s_aNames = {};
+			cached = {};
 			foreach (ResourceName name : fresh)
 			{
 				if (!name.IsEmpty())
-					s_aNames.Insert(name);
+					cached.Insert(name);
 			}
+
+			s_mNames.Set(key, cached);
 		}
 
-		foreach (ResourceName kept : s_aNames)
+		foreach (ResourceName kept : cached)
 			outNames.Insert(kept);
 	}
 

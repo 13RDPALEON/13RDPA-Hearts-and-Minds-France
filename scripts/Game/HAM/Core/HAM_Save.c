@@ -1258,13 +1258,6 @@ class HAM_Save
 		}
 
 		s_bRestoringBuilt = true;
-		for (int builtIndex = s_aBuilt.Count() - 1; builtIndex >= 0; builtIndex--)
-		{
-			HAM_BuiltRecord listed = s_aBuilt[builtIndex];
-			if (listed && listed.m_sPrefab.Contains("HAM_ArsenalBoard"))
-				s_aBuilt.Remove(builtIndex);
-		}
-
 		int placed = 0;
 		foreach (HAM_BuiltRecord built : s_aBuilt)
 		{
@@ -1412,14 +1405,8 @@ class HAM_Save
 		if (prefab.IsEmpty())
 			return;
 
-		// Le tableau est reposé par la mission. Le laisser dans le JSON le dédouble.
-		if (prefab.Contains("HAM_ArsenalBoard"))
-		{
-			if (HAM_MasterBases.WasScriptSpawned(ent))
-				HAM_Util.Forget(ent);
-
-			return;
-		}
+		if (prefab.Contains("FieldHospital") || prefab.Contains("HAM_FieldHospital") || prefab.Contains("A13D4A0200040001"))
+			HAM_Hospital.Note(ent);
 
 		HAM_BuiltRecord linked = BuiltRecordOf(ent);
 		if (linked)

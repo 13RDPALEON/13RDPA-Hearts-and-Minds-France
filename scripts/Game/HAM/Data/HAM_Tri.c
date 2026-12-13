@@ -334,7 +334,13 @@ modded class SCR_CampaignBuildingCompositionComponent
 	override void EOnInit(IEntity owner)
 	{
 		super.EOnInit(owner);
-		if (!owner || !GetGame().InPlayMode() || !Replication.IsServer() || !HAM_Mission.IsActive())
+		if (!owner || !GetGame().InPlayMode() || !Replication.IsServer())
+			return;
+
+		// L'hôpital soigne dès la pose, même si le front n'est pas encore marqué actif.
+		HAM_Hospital.NoteLater(owner);
+
+		if (!HAM_Mission.IsActive())
 			return;
 
 		if (SCR_EditorLinkComponent.Cast(owner.FindComponent(SCR_EditorLinkComponent)))

@@ -1,0 +1,35 @@
+FrameWidgetClass {
+ Name "PadCursor"
+ Slot FrameWidgetSlot {
+  Anchor 0 0 0 0
+  PositionX 0
+  PositionY 0
+  SizeX 28
+  SizeY 28
+ }
+ Color 0 0 0 0
+ {
+  ImageWidgetClass {
+   Name "ArmH"
+   Slot FrameWidgetSlot {
+    Anchor 0 0 0 0
+    PositionX 2
+    PositionY 12
+    SizeX 24
+    SizeY 4
+   }
+   Color 1 0.82 0.35 1
+  }
+  ImageWidgetClass {
+   Name "ArmV"
+   Slot FrameWidgetSlot {
+    Anchor 0 0 0 0
+    PositionX 12
+    PositionY 2
+    SizeX 4
+    SizeY 24
+   }
+   Color 1 0.82 0.35 1
+  }
+ }
+}

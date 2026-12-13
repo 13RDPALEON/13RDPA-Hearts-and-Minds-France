@@ -828,12 +828,15 @@ class HAM_Garrison
 					if (!VehicleClearOfPlayers(roadStart) || !ClearOfHeldZones(roadStart))
 						continue;
 
+					if (HAM_Devices.NearIed(roadStart, VEHICLE_IED_CLEAR) || PatrolVehicleCrowded(roadStart))
+						continue;
+
 					array<vector> route = {};
-					if (!HAM_Util.RoadPolyline(roadStart, route))
+					if (!HAM_Util.RoadDriveRoute(roadStart, route, 700, VEHICLE_IED_CLEAR))
 						continue;
 
 					roadStart = route[0];
-					Vehicle patrolVehicle = SpawnCrewedVehicle(vehiclePrefab, roadStart, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_PATROL, 30, line.m_aGroups, true, ResourceName.Empty);
+					Vehicle patrolVehicle = SpawnCrewedVehicle(vehiclePrefab, roadStart, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, line.m_aGroups, true, ResourceName.Empty);
 					if (!patrolVehicle)
 						continue;
 
@@ -843,7 +846,8 @@ class HAM_Garrison
 					line.m_aVehicles.Insert(patrolVehicle);
 					s_iActivePatrols++;
 					vehiclePlaced = true;
-					HAM_Util.Debug(string.Format("Patrouille motorisée : %1 (%2 actives)", line.m_Def.m_sName, s_iActivePatrols));
+					HAM_Util.LogRoute(string.Format("WP militaire spawn ligne %1", line.m_Def.m_sName), route);
+					HAM_Util.Info(string.Format("Patrouille motorisée : %1 (%2 actives)", line.m_Def.m_sName, s_iActivePatrols));
 				}
 			}
 
@@ -1597,22 +1601,28 @@ class HAM_Garrison
 		if (!found)
 			return;
 
+		if (HAM_Devices.NearIed(road, VEHICLE_IED_CLEAR) || PatrolVehicleCrowded(road))
+			return;
+
 		array<vector> route = {};
-		if (!HAM_Util.RoadPolyline(road, route))
+		if (!HAM_Util.RoadDriveRoute(road, route, 800, VEHICLE_IED_CLEAR))
 			return;
 
 		road = route[0];
-		Vehicle vehicle = SpawnCrewedVehicle(prefab, road, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_PATROL, 45, null, true, ResourceName.Empty);
+		Vehicle vehicle = SpawnCrewedVehicle(prefab, road, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, null, true, ResourceName.Empty);
 		if (!vehicle)
 			return;
 
 		master.m_Cell.m_aArmor.Insert(vehicle);
+		HAM_Util.LogRoute(string.Format("WP militaire armor %1", master.m_Cell.m_sName), route);
 		HAM_Util.Info(string.Format("Patrouille armée entre les zones : %1, %2", master.m_Cell.m_sName, HAM_Util.PrefabFileName(prefab)));
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static const float VEHICLE_PLAYER_CLEAR = 400;
 	protected static const float HELD_PATROL_MARGIN = 25;
+	protected static const float VEHICLE_PATROL_GAP = 220;
+	protected static const float VEHICLE_IED_CLEAR = 50;
 
 	//------------------------------------------------------------------------------------------------
 	//! Le point d'apparition d'une patrouille de véhicules normale est à au moins 400 m de chaque joueur.
@@ -1628,6 +1638,40 @@ class HAM_Garrison
 			return true;
 
 		return !HAM_Util.AnyNear(bodies, pos, VEHICLE_PLAYER_CLEAR);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Évite que deux patrouilles véhicules naissent / se croisent trop près.
+	protected static bool PatrolVehicleCrowded(vector pos)
+	{
+		BaseWorld world = GetGame().GetWorld();
+		if (!world)
+			return false;
+
+		s_vCrowdTest = pos;
+		s_bCrowdHit = false;
+		world.QueryEntitiesBySphere(pos, VEHICLE_PATROL_GAP, SeeCrowdVehicle, null, EQueryEntitiesFlags.ALL);
+		return s_bCrowdHit;
+	}
+
+	protected static vector s_vCrowdTest;
+	protected static bool s_bCrowdHit;
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool SeeCrowdVehicle(IEntity ent)
+	{
+		Vehicle vehicle = Vehicle.Cast(ent);
+		if (!vehicle || HAM_Util.IsDead(vehicle))
+			return true;
+
+		if (vector.DistanceXZ(vehicle.GetOrigin(), s_vCrowdTest) >= VEHICLE_PATROL_GAP)
+			return true;
+
+		if (!s_mScriptVehicles || !s_mScriptVehicles.Contains(vehicle))
+			return true;
+
+		s_bCrowdHit = true;
+		return false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1747,16 +1791,20 @@ class HAM_Garrison
 		if (!found)
 			return false;
 
+		if (HAM_Devices.NearIed(roadStart, VEHICLE_IED_CLEAR) || PatrolVehicleCrowded(roadStart))
+			return false;
+
 		array<vector> route = {};
-		if (!HAM_Util.RoadPolyline(roadStart, route))
+		if (!HAM_Util.RoadDriveRoute(roadStart, route, 700, VEHICLE_IED_CLEAR))
 			return false;
 
 		roadStart = route[0];
-		Vehicle vehicle = SpawnCrewedVehicle(prefab, roadStart, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_PATROL, 30, point.m_aVehicleCrews, true, ResourceName.Empty);
+		Vehicle vehicle = SpawnCrewedVehicle(prefab, roadStart, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, point.m_aVehicleCrews, true, ResourceName.Empty);
 		if (!vehicle)
 			return false;
 
 		point.m_aVehicles.Insert(vehicle);
+		HAM_Util.LogRoute(string.Format("WP militaire zone %1", point.m_Def.m_sName), route);
 		HAM_Util.Info(string.Format("Véhicule en patrouille : %1, %2 (%3 sur la carte)", point.m_Def.m_sName, HAM_Util.PrefabFileName(prefab), s_iVehiclePatrols + 1));
 		return true;
 	}
@@ -2019,24 +2067,67 @@ class HAM_Garrison
 	//------------------------------------------------------------------------------------------------
 	protected static void RebuildCivilRoute(HAM_LiveCrew live)
 	{
+		RebuildVehicleRoadRoute(live);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static string PatrolCrewTag(HAM_LiveCrew live)
+	{
+		if (!live)
+			return "WP ?";
+
+		if (live.m_bCivilRoad)
+			return "WP civil";
+
+		if (live.m_bPatrol || live.m_bEnemy)
+			return "WP militaire";
+
+		return "WP véhicule";
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Nouveau long trajet route (civil ou militaire). Contourne les IED, sans les déclencher.
+	protected static void RebuildVehicleRoadRoute(HAM_LiveCrew live)
+	{
 		if (!live || !live.m_Group || !live.m_Vehicle)
 			return;
 
+		string tag = PatrolCrewTag(live);
 		vector here = live.m_Vehicle.GetOrigin();
+		int before = HAM_Util.CountGroupWaypoints(live.m_Group);
 		live.m_aRoute.Clear();
 		live.m_Group.SetOrigin(here);
 		HAM_Util.ClearWaypoints(live.m_Group);
 		HAM_Util.KeepAwake(live.m_Group);
-		for (int step = 0; step < 3; step++)
-		{
-			vector sample = HAM_Util.RandomAround(here, 80, 450);
-			vector stop;
-			if (!HAM_Util.RoadPoint(sample, 200, stop) || HAM_Util.IsWater(stop))
-				continue;
+		HAM_Util.KeepVehicleAwake(live.m_Vehicle);
 
-			live.m_aRoute.Insert(stop);
+		HAM_Util.Info(string.Format("%1 : rebuild trajet (WP avant=%2) à <%3,%4>", tag, before, Math.Round(here[0]), Math.Round(here[2])));
+
+		array<vector> route = {};
+		if (!HAM_Util.RoadDriveRoute(here, route, 700, VEHICLE_IED_CLEAR))
+		{
+			for (int step = 0; step < 4; step++)
+			{
+				vector sample = HAM_Util.RandomAround(here, 120, 600);
+				vector stop;
+				if (!HAM_Util.RoadPoint(sample, 220, stop) || HAM_Util.IsWater(stop))
+					continue;
+
+				if (HAM_Devices.NearIed(stop, VEHICLE_IED_CLEAR))
+					continue;
+
+				live.m_aRoute.Insert(stop);
+			}
+
+			HAM_Util.LogRoute(tag + " fallback points", live.m_aRoute);
+		}
+		else
+		{
+			foreach (vector point : route)
+				live.m_aRoute.Insert(point);
 		}
 
+		live.m_sWaypoint = HAM_Units.WP_MOVE;
 		ReissueCivilRoute(live);
 	}
 
@@ -2046,26 +2137,47 @@ class HAM_Garrison
 		if (!live || !live.m_Group || !live.m_Vehicle)
 			return;
 
+		string tag = PatrolCrewTag(live);
 		ResourceName waypoint = live.m_sWaypoint;
 		if (waypoint.IsEmpty() || waypoint == HAM_Units.WP_PATROL)
 			waypoint = HAM_Units.WP_MOVE;
 
-		float radius = RouteRadius(live.m_fRadius);
+		float radius = 18;
+		vector here = live.m_Vehicle.GetOrigin();
+		int skippedIed = 0;
+		int added = 0;
 		if (live.m_aRoute && !live.m_aRoute.IsEmpty())
 		{
+			array<vector> clean = {};
 			foreach (vector routePoint : live.m_aRoute)
 			{
-				vector spot = routePoint;
-				HAM_Util.SnapToNavmesh(live.m_Group, spot);
-				HAM_Util.Order(live.m_Group, waypoint, spot, radius);
+				if (HAM_Devices.NearIed(routePoint, VEHICLE_IED_CLEAR))
+				{
+					skippedIed++;
+					continue;
+				}
+
+				clean.Insert(routePoint);
 			}
 
+			HAM_Util.SpaceRoute(clean, 140);
+			added = HAM_Util.OrderRoadRoute(live.m_Group, waypoint, clean, here, radius);
+			PreferRoads(live.m_Vehicle);
+			HAM_Util.Info(string.Format("%1 : Reissue %2 WP (%3 sautés IED), file=%4, prefab=%5 r=%6",
+				tag, added, skippedIed, HAM_Util.CountGroupWaypoints(live.m_Group), HAM_Util.PrefabFileName(waypoint), Math.Round(radius)));
 			return;
 		}
 
-		vector next = HAM_Util.DryAround(live.m_Vehicle.GetOrigin(), 80, 250);
-		HAM_Util.SnapToNavmesh(live.m_Group, next);
-		HAM_Util.Order(live.m_Group, waypoint, next, radius);
+		vector next;
+		if (HAM_Util.RoadPoint(HAM_Util.RandomAround(here, 150, 700), 250, next))
+		{
+			HAM_Util.OrderRoad(live.m_Group, waypoint, next, radius);
+			HAM_Util.Info(string.Format("%1 : Reissue secours 1 WP à <%2,%3>", tag, Math.Round(next[0]), Math.Round(next[2])));
+		}
+		else
+		{
+			HAM_Util.Info(tag + " : Reissue impossible (aucun point route)");
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2439,7 +2551,7 @@ class HAM_Garrison
 		if (!faction)
 			return false;
 
-		return faction.GetFactionKey() == HAM_Units.CIVILIAN_FACTION;
+		return HAM_Units.IsCivilianFaction(faction.GetFactionKey());
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2583,24 +2695,24 @@ class HAM_Garrison
 		if (Math.RandomFloat01() < settings.m_fPatrolVehicleShare)
 		{
 			vector road;
-			if (HAM_Util.RoadPoint(pos, 150, road) && HAM_Util.VehicleSpot(road))
+			if (HAM_Util.RoadPoint(pos, 150, road) && HAM_Util.VehicleSpot(road) && !HAM_Devices.NearIed(road, VEHICLE_IED_CLEAR) && !PatrolVehicleCrowded(road))
 			{
 				array<vector> route = {};
-				if (HAM_Util.RoadPolyline(road, route))
+				if (HAM_Util.RoadDriveRoute(road, route, 700, VEHICLE_IED_CLEAR))
 				{
-				road = route[0];
-				array<SCR_AIGroup> crews = {};
-				Vehicle patrolVehicle = SpawnCrewedVehicle(HAM_Units.EnemyPatrolVehicle(), road, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_PATROL, 30, crews, true, ResourceName.Empty);
-				if (patrolVehicle)
-				{
-					foreach (SCR_AIGroup crew : crews)
+					road = route[0];
+					array<SCR_AIGroup> crews = {};
+					Vehicle patrolVehicle = SpawnCrewedVehicle(HAM_Units.EnemyPatrolVehicle(), road, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, crews, true, ResourceName.Empty);
+					if (patrolVehicle)
 					{
-						RegisterEnemy(crew);
-						groups.Insert(crew);
-					}
+						foreach (SCR_AIGroup crew : crews)
+						{
+							RegisterEnemy(crew);
+							groups.Insert(crew);
+						}
 
-					return groups.Count() > 0;
-				}
+						return groups.Count() > 0;
+					}
 				}
 			}
 		}
@@ -2642,7 +2754,7 @@ class HAM_Garrison
 			return null;
 
 		s_mScriptVehicles.Set(vehicle, true);
-		vehicle.SetFlags(EntityFlags.ACTIVE, false);
+		HAM_Util.KeepVehicleAwake(vehicle);
 
 		SCR_BaseCompartmentManagerComponent compartments = SCR_BaseCompartmentManagerComponent.Cast(vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
 		if (!compartments)
@@ -2733,7 +2845,7 @@ class HAM_Garrison
 				continue;
 			}
 
-			pending.m_Vehicle.SetFlags(EntityFlags.ACTIVE, false);
+			HAM_Util.KeepVehicleAwake(pending.m_Vehicle);
 			SCR_BaseCompartmentManagerComponent compartments = SCR_BaseCompartmentManagerComponent.Cast(pending.m_Vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
 			if (!compartments)
 			{
@@ -2840,16 +2952,17 @@ class HAM_Garrison
 				continue;
 			}
 
-			live.m_Vehicle.SetFlags(EntityFlags.ACTIVE, false);
+			HAM_Util.KeepVehicleAwake(live.m_Vehicle);
 			if (live.m_bAir && !live.m_bFlightCut && HeliLiftGone(live.m_Vehicle))
 			{
 				CutHeliAutopilot(live);
 				live.m_bFlightCut = true;
 			}
 
-			if (live.m_bCivilRoad && CivilVehicleMoved(live))
+			if ((live.m_bCivilRoad || live.m_bPatrol) && CivilVehicleMoved(live))
 			{
-				RebuildCivilRoute(live);
+				HAM_Util.Info(string.Format("%1 : véhicule déplacé → rebuild WP", PatrolCrewTag(live)));
+				RebuildVehicleRoadRoute(live);
 				continue;
 			}
 
@@ -2896,15 +3009,28 @@ class HAM_Garrison
 				continue;
 
 			array<AIWaypoint> waypoints = {};
-			if (live.m_Group.GetWaypoints(waypoints) > 0)
+			int pendingWp = live.m_Group.GetWaypoints(waypoints);
+			if (pendingWp > 0)
 				continue;
 
-			if (live.m_bCivilRoad)
-				ReissueCivilRoute(live);
+			if (live.m_bCivilRoad || live.m_bPatrol)
+			{
+				HAM_Util.Info(string.Format("%1 : file WP vide → rebuild à <%2,%3>",
+					PatrolCrewTag(live),
+					Math.Round(live.m_Vehicle.GetOrigin()[0]),
+					Math.Round(live.m_Vehicle.GetOrigin()[2])));
+				RebuildVehicleRoadRoute(live);
+			}
 			else if (live.m_bAir)
+			{
+				HAM_Util.Info("WP air : file vide → ReissueAirRoute");
 				ReissueAirRoute(live);
+			}
 			else
+			{
+				HAM_Util.Info("WP véhicule : file vide → GiveRoute piéton");
 				GiveRoute(live.m_Group, live.m_Vehicle.GetOrigin(), RouteRadius(live.m_fRadius));
+			}
 		}
 	}
 
@@ -2967,31 +3093,58 @@ class HAM_Garrison
 			return;
 		}
 
-		if (pending.m_sWaypoint == HAM_Units.WP_PATROL)
-		{
-			SetPace(crew, EMovementType.RUN);
-			SetPace(pending.m_CrewExtra, EMovementType.RUN);
-			float pace = HAM_AISettingsComponent.HAM_VehicleCruiseSpeed();
-			if (pace <= 0)
-				pace = 30;
+		ResourceName waypoint = pending.m_sWaypoint;
+		if (waypoint == HAM_Units.WP_PATROL)
+			waypoint = HAM_Units.WP_MOVE;
 
-			pending.m_Vehicle.HAM_SetCruiseSpeedOverride(pace);
-		}
+		string tag = "WP militaire";
+		if (!pending.m_bEnemy && !pending.m_aInto)
+			tag = "WP civil";
 
+		SetPace(crew, EMovementType.RUN);
+		SetPace(pending.m_CrewExtra, EMovementType.RUN);
+		float pace = HAM_AISettingsComponent.HAM_VehicleCruiseSpeed();
+		if (pace <= 0)
+			pace = 30;
+
+		pending.m_Vehicle.HAM_SetCruiseSpeedOverride(pace);
+		HAM_Util.KeepVehicleAwake(pending.m_Vehicle);
+
+		float orderRadius = 18;
+		vector here = pending.m_Vehicle.GetOrigin();
+		int added = 0;
+		int skippedIed = 0;
 		if (pending.m_aRoute.IsEmpty())
 		{
-			vector spot = HAM_Util.RandomAround(pending.m_Vehicle.GetOrigin(), 80, 400);
-			HAM_Util.SnapToNavmesh(crew, spot);
-			HAM_Util.Order(crew, pending.m_sWaypoint, spot, pending.m_fRadius);
+			array<vector> fresh = {};
+			HAM_Util.Info(tag + " : GiveCrewOrders sans route → RoadDriveRoute");
+			if (HAM_Util.RoadDriveRoute(here, fresh, 700, VEHICLE_IED_CLEAR))
+				added = HAM_Util.OrderRoadRoute(crew, waypoint, fresh, here, orderRadius);
+
+			PreferRoads(pending.m_Vehicle);
+			HAM_Util.Info(string.Format("%1 : ordres initiaux %2 WP, file=%3, cruise=%4",
+				tag, added, HAM_Util.CountGroupWaypoints(crew), Math.Round(pace)));
 			return;
 		}
 
+		array<vector> clean = {};
 		foreach (vector routePoint : pending.m_aRoute)
 		{
-			vector spot = routePoint;
-			HAM_Util.SnapToNavmesh(crew, spot);
-			HAM_Util.Order(crew, pending.m_sWaypoint, spot, pending.m_fRadius);
+			if (HAM_Devices.NearIed(routePoint, VEHICLE_IED_CLEAR))
+			{
+				skippedIed++;
+				continue;
+			}
+
+			clean.Insert(routePoint);
 		}
+
+		HAM_Util.SpaceRoute(clean, 140);
+		HAM_Util.LogRoute(tag + " route spawn", clean);
+		added = HAM_Util.OrderRoadRoute(crew, waypoint, clean, here, orderRadius);
+		PreferRoads(pending.m_Vehicle);
+		HAM_Util.Info(string.Format("%1 : ordres initiaux %2 WP (%3 sautés IED), file=%4, cruise=%5, prefab=%6",
+			tag, added, skippedIed, HAM_Util.CountGroupWaypoints(crew), Math.Round(pace), HAM_Util.PrefabFileName(waypoint)));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -3006,18 +3159,25 @@ class HAM_Garrison
 		HAM_LiveCrew live = new HAM_LiveCrew();
 		live.m_Group = crew;
 		live.m_Vehicle = pending.m_Vehicle;
-		live.m_bPatrol = lead && pending.m_sWaypoint == HAM_Units.WP_PATROL;
+		// WP_MOVE sur route = même suivi que l'ancien WP_PATROL (évite les boucles piétonnes).
+		live.m_bPatrol = lead && (pending.m_sWaypoint == HAM_Units.WP_PATROL || (pending.m_bEnemy && pending.m_aRoute && !pending.m_aRoute.IsEmpty()));
 		live.m_bAir = lead && pending.m_bAir;
 		live.m_bEnemy = pending.m_bEnemy;
 		live.m_bCivilRoad = !pending.m_bEnemy && !pending.m_aInto;
 		live.m_fRadius = pending.m_fRadius;
 		live.m_sWaypoint = pending.m_sWaypoint;
+		if (live.m_sWaypoint == HAM_Units.WP_PATROL)
+			live.m_sWaypoint = HAM_Units.WP_MOVE;
+
 		foreach (vector routePoint : pending.m_aRoute)
 			live.m_aRoute.Insert(routePoint);
 
 		s_aLiveCrews.Insert(live);
-		if (!live.m_bAir && live.m_aRoute && !live.m_aRoute.IsEmpty())
+		if (!live.m_bAir)
+		{
+			HAM_Util.KeepVehicleAwake(live.m_Vehicle);
 			PreferRoads(live.m_Vehicle);
+		}
 	}
 
 	//------------------------------------------------------------------------------------------------

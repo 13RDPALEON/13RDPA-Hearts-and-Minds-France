@@ -22,6 +22,42 @@ class HAM_Util
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Résumé d'un trajet route (civil / militaire) pour le script.log.
+	static void LogRoute(string tag, array<vector> route)
+	{
+		if (!route || route.IsEmpty())
+		{
+			Info(string.Format("%1 : trajet vide", tag));
+			return;
+		}
+
+		float span = vector.DistanceXZ(route[0], route[route.Count() - 1]);
+		float chain = 0;
+		for (int i = 1; i < route.Count(); i++)
+			chain = chain + vector.DistanceXZ(route[i - 1], route[i]);
+
+		Info(string.Format("%1 : %2 points, portée %3 m, chaîne %4 m, départ <%5,%6>, fin <%7,%8>",
+			tag,
+			route.Count(),
+			Math.Round(span),
+			Math.Round(chain),
+			Math.Round(route[0][0]),
+			Math.Round(route[0][2]),
+			Math.Round(route[route.Count() - 1][0]),
+			Math.Round(route[route.Count() - 1][2])));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	static int CountGroupWaypoints(SCR_AIGroup group)
+	{
+		if (!group)
+			return 0;
+
+		array<AIWaypoint> waypoints = {};
+		return group.GetWaypoints(waypoints);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Eau au-dessus du sol en ce point (mer, lac, rivière), sondée à plusieurs hauteurs comme le Conflit :
 	//! un lac a un volume bas qu'une sonde trop haute ne voit pas.
 	static bool IsWater(vector pos)
@@ -1807,6 +1843,8 @@ class HAM_Util
 		if (!group)
 			return;
 
+		group.SetLifecyclePolicy(SCR_EAIGroupLifecyclePolicy.Manual);
+		group.SetImportance(SCR_EAISpawnImportance.CRITICAL);
 		WakeAgent(group);
 		array<AIAgent> agents = {};
 		group.GetAgents(agents);
@@ -1814,6 +1852,16 @@ class HAM_Util
 		{
 			WakeAgent(agent);
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Véhicule de patrouille : rester ACTIF hors caméra GM, sinon physique + IA s'arrêtent.
+	static void KeepVehicleAwake(IEntity vehicle)
+	{
+		if (!vehicle)
+			return;
+
+		vehicle.SetFlags(EntityFlags.ACTIVE, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1829,7 +1877,7 @@ class HAM_Util
 		agent.PreventMaxLOD(-1);
 		IEntity body = agent.GetControlledEntity();
 		if (body)
-			body.SetFlags(EntityFlags.ACTIVE, false);
+			body.SetFlags(EntityFlags.ACTIVE, true);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2287,6 +2335,213 @@ class HAM_Util
 
 		route.Clear();
 		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Espacement mini entre WP véhicule : un rayon de complétion 40 m + points à 25 m = validation en chaîne sans bouger.
+	protected static const float ROAD_DRIVE_GAP = 140;
+
+	//------------------------------------------------------------------------------------------------
+	//! Trajet véhicule : long tour de routes, sinon marche le long du réseau. Filtre IED / densifie correctement.
+	static bool RoadDriveRoute(vector near, notnull array<vector> route, float minLength = 600, float iedClear = 45)
+	{
+		route.Clear();
+		if (RoadTour(near, route))
+		{
+			SpaceRoute(route, ROAD_DRIVE_GAP);
+			StripIedPoints(route, iedClear);
+			if (RouteUsable(route, minLength * 0.45, 0))
+			{
+				LogRoute("WP trajet (tour)", route);
+				return true;
+			}
+		}
+
+		route.Clear();
+		if (!RoadDriveWalk(near, route, minLength))
+		{
+			Info(string.Format("WP trajet : échec près de <%1,%2> (pas de route)", Math.Round(near[0]), Math.Round(near[2])));
+			route.Clear();
+			return false;
+		}
+
+		SpaceRoute(route, ROAD_DRIVE_GAP);
+		StripIedPoints(route, iedClear);
+		if (!RouteUsable(route, minLength * 0.4, 0))
+		{
+			Info(string.Format("WP trajet : trajet trop court / coupé IED près de <%1,%2> (%3 pts)", Math.Round(near[0]), Math.Round(near[2]), route.Count()));
+			route.Clear();
+			return false;
+		}
+
+		LogRoute("WP trajet (marche)", route);
+		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Enchaîne les tronçons avec un vrai espacement (plus de grappe 25 m + saut 2 km).
+	protected static bool RoadDriveWalk(vector near, notnull array<vector> route, float minLength)
+	{
+		route.Clear();
+		vector start;
+		if (!RoadPoint(near, 80, start, 4) || !VehicleSpot(start))
+			return false;
+
+		RoadNetworkManager roads = RoadManager();
+		if (!roads)
+			return false;
+
+		BaseRoad road;
+		float dist;
+		if (!FindRoad(roads, start, 4, road, dist) || !road)
+			return false;
+
+		PushRoutePoint(route, Ground(start), ROAD_DRIVE_GAP);
+		vector tip = start;
+		float spin = Math.RandomFloat(0, Math.PI2);
+		for (int dir = 0; dir < 4 && RouteChain(route) < minLength; dir++)
+		{
+			float angle = spin + (Math.PI2 * dir / 4);
+			vector far = tip + Vector(Math.Cos(angle) * 2500, 0, Math.Sin(angle) * 2500);
+			array<vector> extra = {};
+			if (!RoadRoute(tip, far, extra, 4))
+				continue;
+
+			foreach (vector point : extra)
+				PushRoutePoint(route, Ground(point), ROAD_DRIVE_GAP);
+
+			if (!route.IsEmpty())
+				tip = route[route.Count() - 1];
+		}
+
+		return route.Count() >= 3 && RouteChain(route) >= minLength * 0.35;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Garde un point tous les ~gap mètres le long de la chaîne (évite WP quasi superposés).
+	static void SpaceRoute(notnull array<vector> route, float gap)
+	{
+		if (route.Count() < 3 || gap <= 0)
+			return;
+
+		array<vector> spaced = {};
+		spaced.Insert(route[0]);
+		vector last = route[0];
+		for (int i = 1; i < route.Count() - 1; i++)
+		{
+			if (vector.DistanceXZ(last, route[i]) < gap)
+				continue;
+
+			spaced.Insert(route[i]);
+			last = route[i];
+		}
+
+		vector end = route[route.Count() - 1];
+		if (vector.DistanceXZ(last, end) >= gap * 0.5 || spaced.Count() < 2)
+		{
+			spaced.Insert(end);
+		}
+		else
+		{
+			spaced.Remove(spaced.Count() - 1);
+			spaced.Insert(end);
+		}
+
+		route.Clear();
+		foreach (vector point : spaced)
+			route.Insert(point);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void StripIedPoints(notnull array<vector> route, float iedClear)
+	{
+		if (iedClear <= 0)
+			return;
+
+		for (int i = route.Count() - 1; i >= 0; i--)
+		{
+			if (!HAM_Devices.NearIed(route[i], iedClear))
+				continue;
+
+			route.RemoveOrdered(i);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float RouteSpan(notnull array<vector> route)
+	{
+		if (route.Count() < 2)
+			return 0;
+
+		return vector.DistanceXZ(route[0], route[route.Count() - 1]);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static float RouteChain(notnull array<vector> route)
+	{
+		float chain = 0;
+		for (int i = 1; i < route.Count(); i++)
+			chain = chain + vector.DistanceXZ(route[i - 1], route[i]);
+
+		return chain;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RouteUsable(notnull array<vector> route, float minLength, float iedClear)
+	{
+		if (route.Count() < 3)
+			return false;
+
+		StripIedPoints(route, iedClear);
+		if (route.Count() < 3)
+			return false;
+
+		return RouteChain(route) >= minLength || RouteSpan(route) >= minLength;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Ordre véhicule : rester sur la chaussée. Rayon serré pour ne pas valider le WP suivant trop tôt.
+	static void OrderRoad(SCR_AIGroup group, ResourceName waypointPrefab, vector pos, float radius)
+	{
+		if (!group)
+			return;
+
+		if (radius > 22)
+			radius = 22;
+
+		if (radius < 12)
+			radius = 12;
+
+		vector spot = Ground(pos);
+		AIWaypoint waypoint = SpawnWaypoint(waypointPrefab, spot, radius);
+		if (!waypoint)
+		{
+			Info(string.Format("WP ajout : échec spawn %1 à <%2,%3>", PrefabFileName(waypointPrefab), Math.Round(spot[0]), Math.Round(spot[2])));
+			return;
+		}
+
+		group.AddWaypoint(waypoint);
+		Debug(string.Format("WP ajout : %1 r=%2 à <%3,%4> (file=%5)", PrefabFileName(waypointPrefab), Math.Round(radius), Math.Round(spot[0]), Math.Round(spot[2]), CountGroupWaypoints(group)));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Pose les WP d'une route : ignore le point trop près du véhicule (sinon complétion immédiate).
+	static int OrderRoadRoute(SCR_AIGroup group, ResourceName waypointPrefab, notnull array<vector> route, vector from, float radius)
+	{
+		if (!group)
+			return 0;
+
+		int added = 0;
+		foreach (vector routePoint : route)
+		{
+			if (vector.DistanceXZ(from, routePoint) < 55)
+				continue;
+
+			OrderRoad(group, waypointPrefab, routePoint, radius);
+			added++;
+		}
+
+		return added;
 	}
 
 	//------------------------------------------------------------------------------------------------

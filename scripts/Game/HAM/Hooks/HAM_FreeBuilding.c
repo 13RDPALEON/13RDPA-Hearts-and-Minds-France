@@ -63,6 +63,42 @@ modded class SCR_CampaignBuildingProviderComponent
 
 		return super.ObstrucViewWhenEnemyInRange();
 	}
+
+	//------------------------------------------------------------------------------------------------
+	//! PersonnelService_FR_Small (table caserne) n'accepte que GROUPTYPE_ESSENTIAL.
+	//! Les groupes AMF / FR n'ont que ENTITYTYPE_GROUP → menu « Demander du personnel » vide.
+	override array<EEditableEntityLabel> GetAvailableTraits()
+	{
+		array<EEditableEntityLabel> traits = super.GetAvailableTraits();
+		if (!HAM_Mission.IsActive())
+			return traits;
+
+		if (!HAM_IsPersonnelServiceTable())
+			return traits;
+
+		if (!traits.Contains(EEditableEntityLabel.ENTITYTYPE_GROUP))
+			traits.Insert(EEditableEntityLabel.ENTITYTYPE_GROUP);
+
+		return traits;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected bool HAM_IsPersonnelServiceTable()
+	{
+		IEntity owner = GetOwner();
+		if (!owner)
+			return false;
+
+		SCR_ServicePointComponent service = SCR_ServicePointComponent.Cast(owner.FindComponent(SCR_ServicePointComponent));
+		if (service && service.GetType() == SCR_EServicePointType.BARRACKS)
+			return true;
+
+		if (!owner.GetPrefabData())
+			return false;
+
+		string name = owner.GetPrefabData().GetPrefabName();
+		return name.Contains("PersonnelService");
+	}
 }
 
 //------------------------------------------------------------------------------------------------

@@ -1016,7 +1016,7 @@ modded class SCR_CoverageRadioComponent
 modded class SCR_LoadoutManager
 {
 	//------------------------------------------------------------------------------------------------
-	//! HAM_Units.s_aPlayerSpawnSlots limite les loadouts proposés. Liste vide : tous.
+	//! HAM_Units.s_aPlayerSpawnSlots limite les loadouts proposés. Les rôles de groupe AMF ne passent pas.
 	override int GetPlayerLoadoutsByFaction(Faction faction, out notnull array<ref SCR_BasePlayerLoadout> outLoadouts)
 	{
 		int count = super.GetPlayerLoadoutsByFaction(faction, outLoadouts);
@@ -1031,9 +1031,7 @@ modded class SCR_LoadoutManager
 				kept.Insert(loadout);
 		}
 
-		if (kept.IsEmpty())
-			return count;
-
+		// Liste vide : ne pas réafficher les rôles de groupe du prefab parent.
 		outLoadouts.Clear();
 		foreach (SCR_BasePlayerLoadout keep : kept)
 		{
@@ -1064,7 +1062,8 @@ class HAM_Buildables
 				"{125CF206731B064B}Prefabs/HAM/Props/HAM_RampVehicle.et",
 				"{4976BB3090029F06}Prefabs/HAM/Props/HAM_MissionPost.et",
 				"{BB8841A3A731852A}Prefabs/HAM/Props/HAM_LoadoutMannequin.et",
-				"{6AA33470EE100010}Prefabs/Props/TRN_ParadropBoard.et"
+				"{6AA33470EE100010}Prefabs/Props/TRN_ParadropBoard.et",
+				"{A13D4A0200040001}Prefabs/HAM/Props/HAM_FieldHospital_M_FR.et"
 			};
 		}
 

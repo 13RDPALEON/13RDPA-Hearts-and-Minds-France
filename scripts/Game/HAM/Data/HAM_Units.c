@@ -220,15 +220,23 @@ class HAM_Units
 
 		s_aBarracksUnits = {};
 
-		// Une seule tenue au lobby : le fusilier 13RDPA, pas tout le catalogue AMF.
+		// Lobby : un soldat par corps, pas les rôles de groupe AMF.
 		s_aPlayerSpawnSlots = {};
-		s_aPlayerSpawnSlots.Insert("Character_13RDPA_Rifleman");
+		s_aPlayerSpawnSlots.Insert("Character_13RDPA");
 
+		// Civils MEC overridés : les actions (nourriture, infos, question) sont sur le personnage.
 		s_aCivilians = {};
-		s_aCivilians.Insert("{C1A10001A11C0001}Prefabs/Characters/Factions/CIV/HAM/HAM_CIV_Randomized.et");
-		s_aCivilians.Insert("{C1A10001A11C0002}Prefabs/Characters/Factions/CIV/HAM/HAM_CIV_Businessman.et");
-		s_aCivilians.Insert("{C1A10001A11C0003}Prefabs/Characters/Factions/CIV/HAM/HAM_CIV_Construction.et");
-		s_aCivilians.Insert("{C1A10001A11C0004}Prefabs/Characters/Factions/CIV/HAM/HAM_CIV_Dockworker.et");
+		s_aCivilians.Insert("{C1A10001A12C0001}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Randomized.et");
+		s_aCivilians.Insert("{C1A10001A12C0002}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil01.et");
+		s_aCivilians.Insert("{C1A10001A12C0003}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil02.et");
+		s_aCivilians.Insert("{C1A10001A12C0004}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil03.et");
+		s_aCivilians.Insert("{C1A10001A12C0005}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil04.et");
+		s_aCivilians.Insert("{C1A10001A12C0006}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil05.et");
+		s_aCivilians.Insert("{C1A10001A12C0007}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil06.et");
+		s_aCivilians.Insert("{C1A10001A12C0008}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil07.et");
+		s_aCivilians.Insert("{C1A10001A12C0009}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil08.et");
+		s_aCivilians.Insert("{C1A10001A12C000A}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil09.et");
+		s_aCivilians.Insert("{C1A10001A12C000B}Prefabs/Characters/Factions/CIV/HAM/HAM_MEC_Civil10.et");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -450,6 +458,12 @@ class HAM_Units
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! CIV, et les civils MEC du mod (ils naissent en faction CIV).
+	static bool IsCivilianFaction(string factionKey)
+	{
+		return factionKey == CIVILIAN_FACTION || factionKey == "MEC";
+	}
+
 	static bool IsPlayerFaction(string factionKey)
 	{
 		return factionKey == PLAYER_FACTION;

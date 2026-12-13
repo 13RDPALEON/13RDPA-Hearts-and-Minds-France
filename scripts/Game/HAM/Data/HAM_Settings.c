@@ -12,10 +12,12 @@ class HAM_ZoneTune
 	float m_fActivation;
 	float m_fDespawn;
 	int m_iVehicles;
+	//! Poids JSON percentArmor (ex-percentLAV) : blindés / APC.
 	int m_iArmor;
-	//! Part des chars M1 parmi les véhicules de la zone. Le champ GM 5 pointe déjà ici.
+	//! Poids JSON percentTank : chars.
 	int m_iBtr;
 	int m_iTruck;
+	//! Poids JSON percentCar (ex-percentM1025) : voitures / pick-up.
 	int m_iCar;
 	//! Nombre de civils seuls. Chacun a son propre groupe.
 	int m_iCivilians;
@@ -455,11 +457,14 @@ class HAM_Settings
 		tune.m_fActivation = RF(ctx, "activationDistance", tune.m_fActivation);
 		tune.m_fDespawn = RF(ctx, "despawnDistance", tune.m_fDespawn);
 		tune.m_iVehicles = RI(ctx, "vehicles", tune.m_iVehicles);
-		int lav;
-		if (ctx.ReadValue("percentLAV", lav))
-			tune.m_iArmor = lav;
-		else
-			tune.m_iArmor = RI(ctx, "percentArmor", tune.m_iArmor) + RI(ctx, "percentBtr", 0);
+
+		//! Noms actuels : percentArmor / percentTank / percentCar.
+		//! Anciens alias encore lus : percentLAV, percentM1025.
+		int armor;
+		if (ctx.ReadValue("percentArmor", armor))
+			tune.m_iArmor = armor;
+		else if (ctx.ReadValue("percentLAV", armor))
+			tune.m_iArmor = armor;
 
 		tune.m_iTruck = 0;
 		int tank;
@@ -467,10 +472,10 @@ class HAM_Settings
 			tune.m_iBtr = tank;
 
 		int car;
-		if (ctx.ReadValue("percentM1025", car))
+		if (ctx.ReadValue("percentCar", car))
 			tune.m_iCar = car;
-		else
-			tune.m_iCar = RI(ctx, "percentCar", tune.m_iCar);
+		else if (ctx.ReadValue("percentM1025", car))
+			tune.m_iCar = car;
 		int civilians;
 		if (ctx.ReadValue("civilians", civilians))
 			tune.m_iCivilians = civilians;
@@ -492,9 +497,9 @@ class HAM_Settings
 		if (vehicles)
 		{
 			lines.Insert("      \"vehicles\": " + tune.m_iVehicles.ToString() + ",");
-			lines.Insert("      \"percentLAV\": " + tune.m_iArmor.ToString() + ",");
+			lines.Insert("      \"percentArmor\": " + tune.m_iArmor.ToString() + ",");
 			lines.Insert("      \"percentTank\": " + tune.m_iBtr.ToString() + ",");
-			lines.Insert("      \"percentM1025\": " + tune.m_iCar.ToString() + ",");
+			lines.Insert("      \"percentCar\": " + tune.m_iCar.ToString() + ",");
 		}
 
 		lines.Insert("      \"civilians\": " + tune.m_iCivilians.ToString() + ",");

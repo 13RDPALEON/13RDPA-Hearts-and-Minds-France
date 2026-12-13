@@ -61,8 +61,8 @@ GenericEntity {
    m_Flags PLACEABLE
    m_UIInfo SCR_EditableEntityUIInfo "{6A4F91100CDB3619}" {
     Name "Atelier véhicules"
-    Icon "{03406DAD80009A4F}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_Repairing_Station.edds"
-    m_Image "{03406DAD80009A4F}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_Repairing_Station.edds"
+    Icon "{A13D4A0200010002}UI/HAM/Previews/HAM_VehicleDepot.edds"
+    m_Image "{A13D4A0200010002}UI/HAM/Previews/HAM_VehicleDepot.edds"
     m_aAutoLabels {
      ENTITYTYPE_COMPOSITION FACTION_FRANCE SLOT_FLAT_SMALL SLOT_FLAT_MEDIUM SLOT_FLAT_LARGE THEME_MILITARY SIZE_L CONTENT_MODDED
     }
@@ -106,11 +106,11 @@ GenericEntity {
     UserActionContext "{6A4F91100CDB361E}" {
      ContextName "Depot"
      Position PointInfo "{6A4F91100CDB361F}" {
-      Offset 0 1.2 3.8
+      Offset 0 1.2 1.2
      }
-     Radius 4
-     Height 2.5
-     "Display UI At Reference Point" 0
+     Radius 8
+     Height 4
+     "Display UI At Reference Point" 1
     }
    }
    additionalActions {
@@ -128,7 +128,7 @@ GenericEntity {
      ParentContextList {
       "Depot"
      }
-     Duration 2
+     Duration 0
      UIInfo SCR_ActionUIInfo "{6A4F91100CDB3623}" {
       Name "Entretien véhicules"
      }
@@ -137,7 +137,7 @@ GenericEntity {
      ParentContextList {
       "Depot"
      }
-     Duration 2
+     Duration 0
      UIInfo SCR_ActionUIInfo "{6A4F91100CDB3631}" {
       Name "Option de tri"
      }

@@ -1,0 +1,54 @@
+SCR_ChimeraCharacter : "{4029D32872EE6E4C}Prefabs/Characters/Factions/CIV/MEC/Character_MEC_Civil09.et" {
+ ID "0000000000000001"
+ components {
+  SCR_CharacterFactionAffiliationComponent "{659CA516AA57E9D1}" {
+   "faction affiliation" "CIV"
+  }
+  ActionsManagerComponent "{520EA1D2F659CE02}" {
+   ActionContexts + {
+    UserActionContext "{C1A10001A12D000A}" {
+     ContextName "HAM_Civilian"
+     Position PointInfo "{C1A10001A12E000A}" {
+      PivotID "spine3"
+      Offset 0 0.2 0
+     }
+     Radius 8
+     Height 3
+     Omnidirectional 1
+     FilterActionsUsingCache 0
+     LineOfSightCheck 0
+     "Display UI At Reference Point" 1
+    }
+   }
+   additionalActions + {
+    HAM_CivilianBananaUserAction "{C1A10001A12F000A}" {
+     ParentContextList {
+      "HAM_Civilian"
+     }
+     UIInfo SCR_ActionUIInfo "{C1A10001A132000A}" {
+      Name "Donner nourriture"
+     }
+     Duration 2
+    }
+    HAM_CivilianInfoUserAction "{C1A10001A130000A}" {
+     ParentContextList {
+      "HAM_Civilian"
+     }
+     UIInfo SCR_ActionUIInfo "{C1A10001A133000A}" {
+      Name "Demander des informations"
+     }
+     Duration 0
+    }
+    HAM_CivilianInterrogateUserAction "{C1A10001A131000A}" {
+     ParentContextList {
+      "HAM_Civilian"
+     }
+     UIInfo SCR_ActionUIInfo "{C1A10001A134000A}" {
+      Name "Poser une question"
+     }
+     Duration 0
+    }
+   }
+  }
+ }
+}

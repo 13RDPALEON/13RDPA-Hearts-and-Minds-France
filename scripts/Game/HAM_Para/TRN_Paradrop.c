@@ -253,7 +253,10 @@ class HAM_ParadropComponent : ScriptComponent
 
 		float ground = GroundAt(x, z);
 		if (!SCR_Global.IsPositionWithinTerrainBounds(Vector(x, ground + 0.2, z)))
+		{
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Point de saut hors de la carte.", 6);
 			return;
+		}
 
 		// Nouvelle demande : toujours repartir propre (mort, saut coincé, 2e tentative).
 		// Ne pas renvoyer l'annulation au client : c'est lui qui vient de valider.
@@ -263,16 +266,25 @@ class HAM_ParadropComponent : ScriptComponent
 		if (!EnsurePlane())
 		{
 			Print("[HAM Paradrop] avion absent, saut refusé", LogLevel.WARNING);
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "L'avion n'est pas prêt.", 6);
 			return;
 		}
 
 		IEntity body = LivingBody(playerId);
 		if (!body)
+		{
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Personnage introuvable.", 6);
 			return;
+		}
 
 		if (!body.FindComponent(HAM_Para_FreeFallComponent))
 		{
-			Print(string.Format("[HAM Paradrop] joueur %1 sans composant de chute, saut refusé", playerId), LogLevel.WARNING);
+			string prefab = "inconnu";
+			if (body.GetPrefabData())
+				prefab = body.GetPrefabData().GetPrefabName();
+
+			Print(string.Format("[HAM Paradrop] joueur %1 sans composant de chute (%2), saut refusé", playerId, prefab), LogLevel.WARNING);
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Ce personnage n'a pas le composant de saut. Recharge un stuff pour reprendre le fusilier.", 8);
 			return;
 		}
 
@@ -283,6 +295,7 @@ class HAM_ParadropComponent : ScriptComponent
 		if (!ParkBackpack(body, playerId))
 		{
 			s_aSessions.RemoveItem(session);
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Impossible de ranger le sac. Saut annulé.", 6);
 			return;
 		}
 
@@ -291,6 +304,7 @@ class HAM_ParadropComponent : ScriptComponent
 		{
 			HAM_ParadropBagStore.RestoreToCharacter(playerId, body);
 			s_aSessions.RemoveItem(session);
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Le parachute n'a pas pu être équipé.", 6);
 			return;
 		}
 
@@ -334,6 +348,12 @@ class HAM_ParadropComponent : ScriptComponent
 		HAM_Para_FreeFallComponent chute = HAM_Para_FreeFallComponent.Cast(body.FindComponent(HAM_Para_FreeFallComponent));
 		if (chute)
 			chute.HAM_Para_BeginDrop();
+
+		if (!chute || !chute.IsFreeFalling())
+		{
+			Print(string.Format("[HAM Paradrop] joueur %1 : la chute n'a pas démarré", playerId), LogLevel.WARNING);
+			HAM_Net.NotifyPlayer(playerId, "Paradrop", "Le saut n'a pas démarré.", 6);
+		}
 
 		MovePlayer(playerId, Vector(session.m_fX, ground + DROP_HEIGHT, session.m_fZ));
 		Physics phys = body.GetPhysics();
@@ -644,6 +664,15 @@ class HAM_ParadropPick
 	}
 
 	static void OpenConfirm()
+	{
+		if (!s_bPicking || !s_bHasPoint || s_bConfirmOpen)
+			return;
+
+		// Le clic qui pose le point ne doit pas tomber sur la question qui s'ouvre dessous.
+		GetGame().GetCallqueue().CallLater(OpenConfirmNow, 250, false);
+	}
+
+	protected static void OpenConfirmNow()
 	{
 		if (!s_bPicking || !s_bHasPoint || s_bConfirmOpen)
 			return;

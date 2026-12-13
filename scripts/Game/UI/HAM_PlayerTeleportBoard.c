@@ -40,14 +40,44 @@ class HAM_PlayerTeleportMenu : ChimeraMenuBase
 		m_Handler = new HAM_PlayerTeleportBoardHandler(s_Board, root, s_Mode);
 		root.AddHandler(m_Handler);
 		m_Handler.Bind();
+		HAM_MenuPad.FocusListOrClose(root);
+		HAM_MenuPad.AttachCursor(root);
+	}
 
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		if (workspace)
-			workspace.SetFocusedWidget(root);
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		HAM_MenuPad.TickCursor();
+	}
+
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+	}
+
+	override void OnMenuFocusLost()
+	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+		super.OnMenuFocusLost();
+	}
+
+	protected void OnPadBack()
+	{
+		HAM_PlayerTeleportBoard.Close();
 	}
 
 	override void OnMenuClose()
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+
+		HAM_MenuPad.DetachCursor();
 		super.OnMenuClose();
 		m_Handler = null;
 		s_Board = null;
@@ -236,6 +266,7 @@ class HAM_PlayerTeleportBoardHandler : ScriptedWidgetEventHandler
 
 		Paint();
 		AskServerList();
+		HAM_MenuPad.FocusListOrClose(m_wRoot);
 	}
 
 	void ApplyServerList(string idsPacked, string namesPacked)
@@ -277,6 +308,7 @@ class HAM_PlayerTeleportBoardHandler : ScriptedWidgetEventHandler
 		}
 
 		ApplySearchFilter();
+		HAM_MenuPad.FocusListOrClose(m_wRoot);
 	}
 
 	protected void AskServerList()
@@ -382,6 +414,7 @@ class HAM_PlayerTeleportBoardHandler : ScriptedWidgetEventHandler
 			if (m_iPage > 0)
 				m_iPage = m_iPage - 1;
 			Paint();
+			HAM_MenuPad.FocusListOrClose(m_wRoot);
 			return true;
 		}
 
@@ -395,6 +428,7 @@ class HAM_PlayerTeleportBoardHandler : ScriptedWidgetEventHandler
 				m_iPage = m_iPage + 1;
 
 			Paint();
+			HAM_MenuPad.FocusListOrClose(m_wRoot);
 			return true;
 		}
 

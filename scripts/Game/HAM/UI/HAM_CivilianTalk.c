@@ -1,17 +1,67 @@
 //------------------------------------------------------------------------------------------------
-// Dialogue d'un civil. Chaque question est un bouton : le menu de dialogue avalait haut / bas,
-// donc la confirmation envoyait toujours la même question.
+// Dialogue civil : questions en contenu vertical (clic), footer = Entrée (payer/OK) + Échap (partir).
+// Avant, les questions étaient des boutons Input du footer : elles se superposaient et affichaient
+// une icône Windows faute d'action valide.
 //------------------------------------------------------------------------------------------------
+
+class HAM_CivilianQuestionHandler : ScriptedWidgetEventHandler
+{
+	protected HAM_CivilianDialog m_Dialog;
+
+	void HAM_CivilianQuestionHandler(HAM_CivilianDialog dialog)
+	{
+		m_Dialog = dialog;
+	}
+
+	//! Souris, Entrée clavier, ou A / croix manette (MenuSelect) sur le bouton focus.
+	override bool OnClick(Widget w, int x, int y, int button)
+	{
+		if (!m_Dialog || !w)
+			return false;
+
+		string name = w.GetName();
+		if (name == "SeenBtn")
+			m_Dialog.AskFromUi(1);
+		else if (name == "NeedBtn")
+			m_Dialog.AskFromUi(2);
+		else if (name == "HelpBtn")
+			m_Dialog.AskFromUi(3);
+		else
+			return false;
+
+		return true;
+	}
+
+	override bool OnFocus(Widget w, int x, int y)
+	{
+		if (w)
+			w.SetColor(new Color(0.32, 0.24, 0.12, 1));
+		return false;
+	}
+
+	override bool OnFocusLost(Widget w, int x, int y)
+	{
+		if (w)
+			w.SetColor(new Color(0.16, 0.12, 0.08, 1));
+		return false;
+	}
+}
 
 class HAM_CivilianDialog : SCR_ConfigurableDialogUi
 {
 	protected bool m_bAnswered;
 	protected bool m_bPay;
+	protected ref HAM_CivilianQuestionHandler m_QuestionHandler;
+	protected Widget m_wSeen;
+	protected Widget m_wNeed;
+	protected Widget m_wHelp;
 
 	override protected void OnMenuOpen(SCR_ConfigurableDialogUiPreset preset)
 	{
 		SetTitle("Civil");
 		m_OnClose.Insert(OnDialogClosed);
+		BindQuestionButtons();
+
 		if (HAM_CivilianTalkUI.PayOnly())
 		{
 			m_bAnswered = true;
@@ -24,35 +74,49 @@ class HAM_CivilianDialog : SCR_ConfigurableDialogUi
 
 		SetConfirm(string.Empty, false);
 		ShowQuestions(true);
-		SCR_InputButtonComponent seen = FindButton("seen");
-		SCR_InputButtonComponent need = FindButton("need");
-		SCR_InputButtonComponent help = FindButton("help");
-		if (seen)
-			seen.m_OnActivated.Insert(OnSeen);
-		if (need)
-			need.m_OnActivated.Insert(OnNeed);
-		if (help)
-			help.m_OnActivated.Insert(OnHelp);
-
 		SetMessage("Le civil vous regarde. Une seule question.");
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnSeen()
+	protected void BindQuestionButtons()
 	{
-		Ask(1);
+		m_wSeen = GetRootWidget().FindAnyWidget("SeenBtn");
+		m_wNeed = GetRootWidget().FindAnyWidget("NeedBtn");
+		m_wHelp = GetRootWidget().FindAnyWidget("HelpBtn");
+		if (!m_wSeen && !m_wNeed && !m_wHelp)
+			return;
+
+		m_QuestionHandler = new HAM_CivilianQuestionHandler(this);
+		if (m_wSeen)
+			m_wSeen.AddHandler(m_QuestionHandler);
+		if (m_wNeed)
+			m_wNeed.AddHandler(m_QuestionHandler);
+		if (m_wHelp)
+			m_wHelp.AddHandler(m_QuestionHandler);
+
+		FocusFirstQuestion();
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnNeed()
+	//! Manette / clavier : stick / flèches entre les questions, A / Entrée pour valider.
+	protected void FocusFirstQuestion()
 	{
-		Ask(2);
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (!workspace)
+			return;
+
+		if (m_wSeen && m_wSeen.IsVisible())
+			workspace.SetFocusedWidget(m_wSeen);
+		else if (m_wNeed && m_wNeed.IsVisible())
+			workspace.SetFocusedWidget(m_wNeed);
+		else if (m_wHelp && m_wHelp.IsVisible())
+			workspace.SetFocusedWidget(m_wHelp);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void OnHelp()
+	void AskFromUi(int question)
 	{
-		Ask(3);
+		Ask(question);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -124,21 +188,7 @@ class HAM_CivilianDialog : SCR_ConfigurableDialogUi
 
 	protected void SetConfirm(string label, bool visible)
 	{
-		SetButton("confirm", label, visible);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void ShowQuestions(bool visible)
-	{
-		SetButton("seen", string.Empty, visible);
-		SetButton("need", string.Empty, visible);
-		SetButton("help", string.Empty, visible);
-	}
-
-	//------------------------------------------------------------------------------------------------
-	protected void SetButton(string tag, string label, bool visible)
-	{
-		SCR_InputButtonComponent button = FindButton(tag);
+		SCR_InputButtonComponent button = FindButton("confirm");
 		if (!button)
 			return;
 
@@ -147,6 +197,24 @@ class HAM_CivilianDialog : SCR_ConfigurableDialogUi
 
 		button.SetVisible(visible, false);
 		button.SetEnabled(visible);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void ShowQuestions(bool visible)
+	{
+		if (m_wSeen)
+			m_wSeen.SetVisible(visible);
+		if (m_wNeed)
+			m_wNeed.SetVisible(visible);
+		if (m_wHelp)
+			m_wHelp.SetVisible(visible);
+
+		Widget questions = GetRootWidget().FindAnyWidget("Questions");
+		if (questions)
+			questions.SetVisible(visible);
+
+		if (visible)
+			FocusFirstQuestion();
 	}
 }
 

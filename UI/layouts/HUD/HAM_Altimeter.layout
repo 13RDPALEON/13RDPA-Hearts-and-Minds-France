@@ -1,0 +1,61 @@
+FrameWidgetClass {
+ Name "HAM_AltimeterRoot"
+ Slot FrameWidgetSlot "{B7E4C19A2D80F4D9}" {
+  Anchor 0 0 1 1
+  OffsetLeft 0
+  OffsetTop 0
+  OffsetRight 0
+  OffsetBottom 0
+ }
+ {
+  FrameWidgetClass "{B7E4C19A2D80F4D1}" {
+   Name "HAM_AltimeterFrame"
+   Slot FrameWidgetSlot "{B7E4C19A2D80F4D2}" {
+    Anchor 1 0.3 1 0.3
+    OffsetLeft -150
+    OffsetTop -28
+    OffsetRight -18
+    OffsetBottom 28
+   }
+   Color 0.02 0.04 0.05 0.88
+   {
+    TextWidgetClass "{B7E4C19A2D80F4D3}" {
+     Name "HAM_AltimeterLabel"
+     Slot FrameWidgetSlot "{B7E4C19A2D80F4D4}" {
+      Anchor 0 0 1 0
+      OffsetLeft 8
+      OffsetTop 4
+      OffsetRight -8
+      OffsetBottom 18
+     }
+     Text "ALT"
+     "Font Size" 12
+     "Horizontal Alignment" Center
+     Color 0.7 0.82 0.76 1
+     FontProperties FontProperties "{B7E4C19A2D80F4D5}" {
+      Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+     }
+    }
+    TextWidgetClass "{B7E4C19A2D80F4D6}" {
+     Name "HAM_AltimeterValue"
+     Slot FrameWidgetSlot "{B7E4C19A2D80F4D7}" {
+      Anchor 0 0 1 0
+      OffsetLeft 8
+      OffsetTop 18
+      OffsetRight -8
+      OffsetBottom 50
+     }
+     Text "— m"
+     "Font Size" 22
+     "Horizontal Alignment" Center
+     Color 0.8 1 0.86 1
+     FontProperties FontProperties "{B7E4C19A2D80F4D8}" {
+      Font "{3E7733BAC8C831F6}UI/Fonts/RobotoCondensed/RobotoCondensed_Regular.fnt"
+      ShadowSize 4
+      ShadowColor 0 0 0 0.8
+     }
+    }
+   }
+  }
+ }
+}

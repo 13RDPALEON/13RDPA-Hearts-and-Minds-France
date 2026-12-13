@@ -169,14 +169,43 @@ class HAM_ArsenalBoardMenu : ChimeraMenuBase
 		root.AddHandler(m_Handler);
 		m_Handler.Bind();
 		HAM_ArsenalBoardUI.Remember(this);
+		HAM_MenuPad.FocusListOrClose(root);
+		HAM_MenuPad.AttachCursor(root);
+	}
 
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		if (workspace)
-			workspace.SetFocusedWidget(root);
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		HAM_MenuPad.TickCursor();
+	}
+
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+	}
+
+	override void OnMenuFocusLost()
+	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+		super.OnMenuFocusLost();
+	}
+
+	protected void OnPadBack()
+	{
+		HAM_ArsenalBoardUI.Close();
 	}
 
 	override void OnMenuClose()
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+
 		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (player)
 		{
@@ -184,6 +213,7 @@ class HAM_ArsenalBoardMenu : ChimeraMenuBase
 			player.HAM_VehicleBoardAskFlush();
 		}
 
+		HAM_MenuPad.DetachCursor();
 		super.OnMenuClose();
 		m_Handler = null;
 		s_Board = null;
@@ -627,6 +657,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 				m_iPage = m_iPage - 1;
 				LeaveSelectionModes();
 				PaintRows();
+				HAM_MenuPad.FocusListOrClose(m_wRoot);
 			}
 			return true;
 		}
@@ -642,6 +673,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 				m_iPage = m_iPage + 1;
 				LeaveSelectionModes();
 				PaintRows();
+				HAM_MenuPad.FocusListOrClose(m_wRoot);
 			}
 			return true;
 		}
@@ -650,6 +682,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		{
 			ShowListPage();
 			Rebuild();
+			HAM_MenuPad.FocusListOrClose(m_wRoot);
 			return true;
 		}
 

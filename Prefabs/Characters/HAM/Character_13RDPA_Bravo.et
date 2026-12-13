@@ -1,0 +1,43 @@
+SCR_ChimeraCharacter : "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et" {
+ ID "A13D4A0200050001"
+ components {
+  SCR_EditableCharacterComponent "{520EA1D2F659C85C}" {
+   m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
+    Name "BRAVO"
+   }
+  }
+  HAM_CorpsBeretComponent "{A13D4A0200050020}" {
+   m_sBeret "{AC171CFCE1720F9C}Prefabs/Characters/HeadGear/BERET/beret_noir.et"
+  }
+  BaseLoadoutManagerComponent "{520EA1D2DB11821E}" {
+   Slots {
+    LoadoutSlotInfo Hat {
+     AreaType LoadoutHeadCoverArea "{5A68E3333F00B23A}" {
+     }
+     Prefab "{AC171CFCE1720F9C}Prefabs/Characters/HeadGear/BERET/beret_noir.et"
+    }
+    LoadoutSlotInfo Jacket {
+     Prefab "{89CA23B61048FC7B}Prefabs/Characters/Uniforms/F3_Vest/F3_Vest_Rolled_DA.et"
+    }
+    LoadoutSlotInfo ArmoredVest {
+     Enabled 0
+    }
+    LoadoutSlotInfo Pants {
+     Prefab "{F277891AB79F482D}Prefabs/Characters/Uniforms/F3_Pantalon/F3_Pantalon_DA.et"
+    }
+    LoadoutSlotInfo Boots {
+     Prefab "{253C75176D3BF9A4}Prefabs/Characters/Footwear/Haix_Sable_Base.et"
+    }
+    LoadoutSlotInfo Back {
+     Enabled 0
+    }
+    LoadoutSlotInfo Vest {
+     Enabled 0
+    }
+    LoadoutSlotInfo HandWear {
+     Enabled 0
+    }
+   }
+  }
+ }
+}

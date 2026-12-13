@@ -4,10 +4,9 @@
 // une faction de la partie. Serveur et clients : ces listes ne sont pas répliquées.
 //
 // Modèle : R.O.P.E.S charge par BaseContainerTools.LoadContainer, instancie, puis
-// MergeCatalogs. On ne modde pas SCR_ArsenalItem. SCR_EntityCatalog ne reçoit ici
-// aucun attribut : seulement de quoi retirer les entrées hors sujet et remplir
-// m_mPrefabIndexes, que MergeCatalogs laisse inchangé. Sans cet index,
-// GetEntryWithPrefab ne voit pas l'objet et le serveur refuse l'achat.
+// MergeCatalogs. On ne modde pas SCR_ArsenalItem. SCR_EntityCatalog DOIT garder
+// les attributs BaseContainer vanilla : sans eux, LoadContainer / .conf répondent
+// « Unknown class SCR_EntityCatalog » et Resource.Load casse la purge.
 //------------------------------------------------------------------------------------------------
 
 class HAM_CatalogMerge
@@ -58,9 +57,12 @@ class HAM_CatalogMerge
 	}
 }
 
+[BaseContainerProps(configRoot: true), SCR_BaseContainerCustomEntityCatalogCatalog(EEntityCatalogType, "m_eEntityCatalogType", "m_aEntityEntryList", "m_aMultiLists")]
 modded class SCR_EntityCatalog
 {
 	protected static ref SCR_EntityCatalog s_HAMEmpty;
+	protected static const int HAM_DROP_ABORT_THRESHOLD = 80;
+	protected static bool s_bHAMDropAbortLogged;
 
 	//------------------------------------------------------------------------------------------------
 	//! Catalogue vide : l'inventaire cherche les caisses de fournitures même quand la partie n'en a pas.
@@ -177,10 +179,45 @@ modded class SCR_EntityCatalog
 
 	//------------------------------------------------------------------------------------------------
 	//! Un préfab cité par un catalogue mais absent des mods chargés fait échouer arsenal, garage et construction.
+	//! ITEM : on retire tout ce qui manque (GunBuilder / Failed to open).
+	//! VEHICLE : seuil d'abort — une fausse vague Resource.Load ne doit pas vider garage / GM.
+	//! Nulls et masques arsenal sont toujours retirés.
 	int HAM_DropMissingPrefabs()
 	{
 		if (!m_aEntityEntryList)
 			return 0;
+
+		EEntityCatalogType catalogType = GetCatalogType();
+		bool softCapVehicles = catalogType == EEntityCatalogType.VEHICLE;
+
+		int missingCount = 0;
+		if (softCapVehicles)
+		{
+			int count = m_aEntityEntryList.Count();
+			for (int i = 0; i < count; i++)
+			{
+				SCR_EntityCatalogEntry probe = m_aEntityEntryList[i];
+				if (!probe)
+					continue;
+
+				ResourceName probePrefab = probe.GetPrefab();
+				if (probePrefab.IsEmpty() || HAM_HideFromArsenal(probePrefab))
+					continue;
+
+				Resource probeRes = Resource.Load(probePrefab);
+				if (probeRes && probeRes.IsValid())
+					continue;
+
+				missingCount++;
+			}
+		}
+
+		bool dropMissing = !softCapVehicles || missingCount < HAM_DROP_ABORT_THRESHOLD;
+		if (softCapVehicles && !dropMissing && missingCount > 0 && !s_bHAMDropAbortLogged)
+		{
+			s_bHAMDropAbortLogged = true;
+			Print(string.Format("[HAM] Purge VEHICLE annulée : %1 préfabs introuvables (seuil %2).", missingCount, HAM_DROP_ABORT_THRESHOLD), LogLevel.WARNING);
+		}
 
 		int removed = 0;
 		for (int i = m_aEntityEntryList.Count() - 1; i >= 0; i--)
@@ -204,6 +241,9 @@ modded class SCR_EntityCatalog
 				continue;
 			}
 
+			if (!dropMissing)
+				continue;
+
 			Resource resource = Resource.Load(prefab);
 			if (resource && resource.IsValid())
 				continue;
@@ -219,10 +259,37 @@ modded class SCR_EntityCatalog
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Ajoute une entrée runtime (loadout joueur, caserne) et met à jour l'index prefab.
+	void HAM_AddRuntimeEntry(notnull SCR_EntityCatalogEntry entry)
+	{
+		if (!m_aEntityEntryList)
+			m_aEntityEntryList = {};
+
+		if (!m_mPrefabIndexes)
+			m_mPrefabIndexes = new map<ResourceName, int>();
+
+		ResourceName prefab = entry.GetPrefab();
+		if (!prefab.IsEmpty() && GetEntryWithPrefab(prefab))
+			return;
+
+		int index = m_aEntityEntryList.Insert(entry);
+		if (entry.GetCatalogIndex() == -1)
+			entry.InitEntry(this, index);
+
+		if (!prefab.IsEmpty())
+			m_mPrefabIndexes.Set(prefab, index);
+
+		entry.PostInitEntry(this);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Le poste d'origine porte le même nom que notre copie, sans le pas 0,1 ni les 100 MHz.
 	protected bool HAM_HideFromArsenal(ResourceName prefab)
 	{
 		string path = prefab;
+		if (HAM_StartingLoadout.IsPersonalDocument(path))
+			return true;
+
 		if (path.Contains("73950FBA2D7DB5C5"))
 			return true;
 
@@ -534,6 +601,8 @@ modded class SCR_EntityCatalogManagerComponent
 
 		HAM_VehicleBuildTri.ForgetIndex();
 		HAM_PushCommonIntoPlayer();
+		HAM_PushBarracksGroupsIntoPlayer();
+		HAM_PushPlayerCharactersIntoFaction();
 		HAM_DropMissingFactionPrefabs();
 		HAM_VehicleBoardStore.RefreshSpawners();
 
@@ -565,9 +634,10 @@ modded class SCR_EntityCatalogManagerComponent
 			if (!scr)
 				continue;
 
+			// ITEM / VEHICLE seulement : COMPOSITION + GROUP alimentent aussi le GM / construction.
+			// Un Resource.Load trop agressif y a déjà vidé ~1300 entrées (caserne / catalogues).
 			removed = removed + HAM_DropFactionCatalog(scr, EEntityCatalogType.ITEM);
 			removed = removed + HAM_DropFactionCatalog(scr, EEntityCatalogType.VEHICLE);
-			removed = removed + HAM_DropFactionCatalog(scr, EEntityCatalogType.COMPOSITION);
 		}
 
 		if (removed > 0)
@@ -632,6 +702,51 @@ modded class SCR_EntityCatalogManagerComponent
 
 		HAM_PushCatalog(faction, EEntityCatalogType.ITEM);
 		HAM_PushCatalog(faction, EEntityCatalogType.VEHICLE);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Les groupes caserne sont injectés runtime dans SCR_CatalogEntitySpawnerComponent
+	//! (LoadContainer échoue sur les classes moddées). Rien à fusionner ici.
+	protected void HAM_PushBarracksGroupsIntoPlayer()
+	{
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Character_13RDPA_Rifleman n'est pas dans Characters_EntityCatalog_FR → coût spawn 0 + spam log.
+	protected void HAM_PushPlayerCharactersIntoFaction()
+	{
+		FactionManager manager = GetGame().GetFactionManager();
+		if (!manager)
+			return;
+
+		SCR_Faction faction = SCR_Faction.Cast(manager.GetFactionByKey("FR"));
+		if (!faction)
+			return;
+
+		SCR_EntityCatalog catalog = faction.GetFactionEntityCatalogOfType(EEntityCatalogType.CHARACTER, false);
+		if (!catalog)
+			return;
+
+		array<ResourceName> prefabs = {
+			"{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et",
+			"{A13D4A0200050001}Prefabs/Characters/HAM/Character_13RDPA_Bravo.et",
+			"{A13D4A0200050002}Prefabs/Characters/HAM/Character_13RDPA_ET.et",
+			"{A13D4A0200050003}Prefabs/Characters/HAM/Character_13RDPA_GM.et",
+			"{A13D4A0200050004}Prefabs/Characters/HAM/Character_13RDPA_India.et",
+			"{A13D4A0200050005}Prefabs/Characters/HAM/Character_13RDPA_Sierra.et"
+		};
+
+		foreach (ResourceName prefab : prefabs)
+		{
+			if (!prefab || catalog.GetEntryWithPrefab(prefab))
+				continue;
+
+			SCR_EntityCatalogEntry entry = new SCR_EntityCatalogEntry();
+			entry.HAM_SetupPlayerCharacter(prefab, 20);
+			catalog.HAM_AddRuntimeEntry(entry);
+		}
+
+		Print("[HAM] Soldats de corps ajoutés au catalogue CHARACTER FR.", LogLevel.NORMAL);
 	}
 
 	//------------------------------------------------------------------------------------------------

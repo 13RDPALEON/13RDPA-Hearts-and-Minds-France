@@ -1,0 +1,53 @@
+GenericEntity : "{CDD0712FD6215F05}Prefabs/Compositions/Slotted/SlotFlatMedium/FieldHospital_M_US_01.et" {
+ ID "A13D4A0200040010"
+ components {
+  FactionAffiliationComponent "{68A5264AC5A896BE}" {
+   "faction affiliation" "FR"
+  }
+  HAM_HospitalLinkComponent "{A13D4A020004001A}" {
+  }
+  SCR_EditableEntityComponent "{A13D4A0200040011}" {
+   m_Flags PLACEABLE
+   m_UIInfo SCR_EditableEntityUIInfo "{A13D4A0200040012}" {
+    Name "Hôpital de campagne"
+    Icon "{2BB9FACCC5A47EEB}UI/Imagesets/Conflict/services-icons-bw.imageset"
+    IconSetName "FieldHospital"
+    m_Image "{9755937391FDECDB}UI/Textures/EditorPreviews/Auto/Compositions/Slotted/SlotFlatMedium/E_FieldHospital_M_US_01.edds"
+    m_sFaction "FR"
+    m_aAutoLabels {
+     ENTITYTYPE_COMPOSITION FACTION_FRANCE SLOT_FLAT_MEDIUM THEME_MILITARY SIZE_M CONTENT_MODDED
+    }
+    m_EntityBudgetCost {
+     SCR_EntityBudgetValue "{A13D4A0200040013}" {
+      m_BudgetType CAMPAIGN
+      m_Value 0
+     }
+     SCR_EntityBudgetValue "{A13D4A0200040014}" {
+      m_BudgetType RANK_PRIVATE
+     }
+    }
+   }
+  }
+ }
+ {
+  GenericEntity : "{E55FC02F8C1518A2}Prefabs/Structures/Military/Flags/FlagPole_02/FlagPole_02_V1_US.et" {
+   ID "A13D4A0200040015"
+   components {
+    Hierarchy "{A13D4A0200040016}" {
+     Enabled 1
+    }
+    SCR_FlagComponent "{5E3C95A1E1EE9681}" {
+     m_sDefaultMaterial "{A5A2A73F368C2C17}Assets/Props/Fabric/Flags/Data/Flag_1_2_FRANCE.emat"
+    }
+    SlotManagerComponent "{55DAE04E55ECE7FA}" {
+     Slots {
+      EntitySlotInfo Flag {
+       Prefab "{32FF6B69BB80440E}Prefabs/Props/Fabric/Flags/Flag_1_2_FR_01.et"
+      }
+     }
+    }
+   }
+   coords 0 0 12
+  }
+ }
+}

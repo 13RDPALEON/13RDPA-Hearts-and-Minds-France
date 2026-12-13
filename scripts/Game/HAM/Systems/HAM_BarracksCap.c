@@ -22,6 +22,7 @@ class HAM_BarracksCap
 	}
 }
 
+[BaseContainerProps(), SCR_BaseContainerCustomTitleEnum(EEditableEntityBudget, "m_eBudget")]
 modded class SCR_CampaignBuildingMaxValueBudgetToEvaluateData
 {
 	protected bool m_bHAM_Capped;

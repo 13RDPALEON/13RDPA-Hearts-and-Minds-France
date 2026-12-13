@@ -1,0 +1,75 @@
+VerticalLayoutWidgetClass {
+ Name "Questions"
+ Slot LayoutSlot {
+  Padding 0 8 0 8
+  SizeMode Fill
+ }
+ {
+  ButtonWidgetClass {
+   Name "SeenBtn"
+   Slot LayoutSlot {
+    Padding 0 0 0 8
+    SizeMode Fill
+    PrefHeight 44
+   }
+   Color 0.16 0.12 0.08 1
+   {
+    TextWidgetClass {
+     Name "SeenText"
+     Slot FrameWidgetSlot {
+      Anchor 0 0 1 1
+     }
+     Text "Qu'avez-vous vu ?"
+     Color 0.93 0.86 0.7 1
+     "Font Size" 18
+     "Horizontal Alignment" Center
+     "Vertical Alignment" Center
+    }
+   }
+  }
+  ButtonWidgetClass {
+   Name "NeedBtn"
+   Slot LayoutSlot {
+    Padding 0 0 0 8
+    SizeMode Fill
+    PrefHeight 44
+   }
+   Color 0.16 0.12 0.08 1
+   {
+    TextWidgetClass {
+     Name "NeedText"
+     Slot FrameWidgetSlot {
+      Anchor 0 0 1 1
+     }
+     Text "De quoi avez-vous besoin ?"
+     Color 0.93 0.86 0.7 1
+     "Font Size" 18
+     "Horizontal Alignment" Center
+     "Vertical Alignment" Center
+    }
+   }
+  }
+  ButtonWidgetClass {
+   Name "HelpBtn"
+   Slot LayoutSlot {
+    Padding 0 0 0 0
+    SizeMode Fill
+    PrefHeight 44
+   }
+   Color 0.16 0.12 0.08 1
+   {
+    TextWidgetClass {
+     Name "HelpText"
+     Slot FrameWidgetSlot {
+      Anchor 0 0 1 1
+     }
+     Text "Comment pouvons-nous vous aider ?"
+     Color 0.93 0.86 0.7 1
+     "Font Size" 18
+     "Horizontal Alignment" Center
+     "Vertical Alignment" Center
+    }
+   }
+  }
+ }
+}

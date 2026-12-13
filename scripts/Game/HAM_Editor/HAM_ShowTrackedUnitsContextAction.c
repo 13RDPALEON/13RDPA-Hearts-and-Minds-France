@@ -147,7 +147,7 @@ class HAM_TrackedUnitMarks
 		if (key == HAM_Units.PLAYER_FACTION)
 			return 1;
 
-		if (key == HAM_Units.CIVILIAN_FACTION)
+		if (HAM_Units.IsCivilianFaction(key))
 			return 2;
 
 		return 3;

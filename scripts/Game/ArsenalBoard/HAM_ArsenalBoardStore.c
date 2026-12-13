@@ -156,6 +156,9 @@ class HAM_ArsenalBoardStore
 
 	static bool IsShown(string prefab)
 	{
+		if (!prefab.IsEmpty() && HAM_StartingLoadout.IsPersonalDocument(prefab))
+			return false;
+
 		return !IsHidden(prefab);
 	}
 
@@ -433,9 +436,10 @@ class HAM_ArsenalBoardStore
 			return;
 
 		Start();
-		if (!items || !s_aHidden || s_aHidden.IsEmpty())
+		if (!items)
 			return;
 
+		bool filterHidden = s_aHidden && !s_aHidden.IsEmpty();
 		for (int i = items.Count() - 1; i >= 0; i--)
 		{
 			SCR_ArsenalItem item = items[i];
@@ -446,7 +450,7 @@ class HAM_ArsenalBoardStore
 			}
 
 			string prefab = item.GetItemResourceName();
-			if (prefab.Contains("/PersonalBelongings/") || IsHidden(prefab))
+			if (HAM_StartingLoadout.IsPersonalDocument(prefab) || (filterHidden && IsHidden(prefab)))
 				items.Remove(i);
 		}
 	}

@@ -720,6 +720,9 @@ modded class SCR_PlayerController
 		if (!Replication.IsServer() || !to)
 			return;
 
+		if (HAM_StartingLoadout.HadForeignLoadout(to))
+			HAM_StartingLoadout.NotePlayerDressed(GetPlayerId());
+
 		HAM_Net.SyncPlayerNow(GetPlayerId());
 	}
 

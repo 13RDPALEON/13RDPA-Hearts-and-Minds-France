@@ -18,9 +18,7 @@ modded class SCR_ContextActionsEditorComponent
 		{
 			m_HAM_DumpMannequinAction = new HAM_DumpMannequinContextAction();
 
-			SCR_UIInfo info = new SCR_UIInfo();
-			info.SetName("Dump stuff");
-			info.SetDescription("Exporte la tenue Bacon + le détail des slots. Fichiers dans 13RDPA_HeartsAndMinds/Debug : HAM_MannequinDump.txt et HAM_LoadoutDump.json");
+			SCR_UIInfo info = SCR_UIInfo.CreateInfo("Dump stuff", "Exporte la tenue Bacon + le détail des slots. Fichiers dans 13RDPA_HeartsAndMinds/Debug : HAM_MannequinDump.txt et HAM_LoadoutDump.json", "{A13D4A0200020003}UI/HAM/Icons/HAM_Action_Dump.edds");
 			m_HAM_DumpMannequinAction.HAM_InitInfo(info);
 		}
 
@@ -28,9 +26,7 @@ modded class SCR_ContextActionsEditorComponent
 		{
 			m_HAM_CopyLoadoutAction = new HAM_CopyLoadoutContextAction();
 
-			SCR_UIInfo copyInfo = new SCR_UIInfo();
-			copyInfo.SetName("Copier stuff");
-			copyInfo.SetDescription("Mémorise la tenue de ce personnage (même format que Bacon).");
+			SCR_UIInfo copyInfo = SCR_UIInfo.CreateInfo("Copier stuff", "Mémorise la tenue de ce personnage (même format que Bacon).", "{A13D4A0200020001}UI/HAM/Icons/HAM_Action_Copy.edds");
 			m_HAM_CopyLoadoutAction.HAM_InitInfo(copyInfo);
 		}
 
@@ -38,27 +34,21 @@ modded class SCR_ContextActionsEditorComponent
 		{
 			m_HAM_PasteLoadoutAction = new HAM_PasteLoadoutContextAction();
 
-			SCR_UIInfo pasteInfo = new SCR_UIInfo();
-			pasteInfo.SetName("Coller stuff");
-			pasteInfo.SetDescription("Applique la tenue copiée sur ce personnage.");
+			SCR_UIInfo pasteInfo = SCR_UIInfo.CreateInfo("Coller stuff", "Applique la tenue copiée sur ce personnage.", "{A13D4A0200020002}UI/HAM/Icons/HAM_Action_Paste.edds");
 			m_HAM_PasteLoadoutAction.HAM_InitInfo(pasteInfo);
 		}
 
 		if (!m_HAM_GarrisonBuildingAction)
 		{
 			m_HAM_GarrisonBuildingAction = new HAM_AIGarrisonBuildingContextAction();
-			SCR_UIInfo garrisonInfo = new SCR_UIInfo();
-			garrisonInfo.SetName("#HAM-Action_Garrison_Name");
-			garrisonInfo.SetDescription("#HAM-Action_Garrison_Desc");
+			SCR_UIInfo garrisonInfo = SCR_UIInfo.CreateInfo("#HAM-Action_Garrison_Name", "#HAM-Action_Garrison_Desc", "{A13D4A0200020004}UI/HAM/Icons/HAM_Action_Garrison.edds");
 			m_HAM_GarrisonBuildingAction.HAM_InitInfo(garrisonInfo);
 		}
 
 		if (!m_HAM_ShowTrackedUnitsAction)
 		{
 			m_HAM_ShowTrackedUnitsAction = new HAM_ShowTrackedUnitsContextAction();
-			SCR_UIInfo unitsInfo = new SCR_UIInfo();
-			unitsInfo.SetName("Supprimer les fantômes ennemis");
-			unitsInfo.SetDescription("Retire les unités US qui ne font pas partie des groupes de la mission. Les garnisons en cours restent.");
+			SCR_UIInfo unitsInfo = SCR_UIInfo.CreateInfo("Supprimer les fantômes ennemis", "Retire les unités US qui ne font pas partie des groupes de la mission. Les garnisons en cours restent.", "{A13D4A0200020005}UI/HAM/Icons/HAM_Action_Ghosts.edds");
 			m_HAM_ShowTrackedUnitsAction.HAM_InitInfo(unitsInfo);
 		}
 

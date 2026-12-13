@@ -29,6 +29,12 @@ class HAM_VehicleDepotUserAction : ScriptedUserAction
 		return user != null;
 	}
 
+	//! Une action à durée restée « en cours » masquait tout le contexte après quelques utilisations.
+	override bool IsUsableByMultipleUsersScript()
+	{
+		return true;
+	}
+
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
 	{
 		HAM_VehicleDepotBoard.Toggle(pOwnerEntity);
@@ -57,6 +63,11 @@ class HAM_VehicleDepotFilterUserAction : ScriptedUserAction
 	override bool CanBePerformedScript(IEntity user)
 	{
 		return CanBeShownScript(user);
+	}
+
+	override bool IsUsableByMultipleUsersScript()
+	{
+		return true;
 	}
 
 	override void PerformAction(IEntity pOwnerEntity, IEntity pUserEntity)
@@ -90,12 +101,46 @@ class HAM_VehicleDepotMenu : ChimeraMenuBase
 		root.AddHandler(handler);
 		handler.Bind();
 		HAM_VehicleDepotBoard.Remember(this, handler);
+		HAM_MenuPad.FocusListOrClose(root);
+		HAM_MenuPad.AttachCursor(root);
+	}
+
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		HAM_MenuPad.TickCursor();
+	}
+
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+	}
+
+	override void OnMenuFocusLost()
+	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+		super.OnMenuFocusLost();
+	}
+
+	protected void OnPadBack()
+	{
+		HAM_VehicleDepotBoard.Close();
 	}
 
 	override void OnMenuClose()
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+
 		HAM_VehicleDepotBoard.StopSupplies();
 		HAM_VehicleDepotBoard.ReleaseTrunk();
+		HAM_MenuPad.DetachCursor();
 		super.OnMenuClose();
 		s_Post = null;
 		HAM_VehicleDepotBoard.Forget();

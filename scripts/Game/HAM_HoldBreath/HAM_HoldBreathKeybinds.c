@@ -34,6 +34,7 @@ class HAM_HoldBreathKeybinds
  protected static void Configure(SCR_KeyBindingEntry entry)
  {
   entry.m_sActionName = "HAM_HoldBreath";
+  entry.m_sActionNameGamepadOptional = "HAM_HoldBreath";
   entry.m_sDisplayName = "#HAM_HoldBreath_Action";
   entry.m_sPreset = "hold";
   entry.m_ePrefixType = SCR_EActionPrefixType.CONTINUOUS;

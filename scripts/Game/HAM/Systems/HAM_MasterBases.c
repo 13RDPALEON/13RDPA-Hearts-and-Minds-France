@@ -248,6 +248,7 @@ class HAM_MasterBases
 	protected static const ResourceName ANTENNA = "{E31478564366ED2D}PrefabsEditable/Auto/Props/Military/Compositions/MEI/E_Antenna_01_MEI.et";
 	protected static const ResourceName BARRACKS = "{61366D745E1DA797}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatLarge/E_LivingArea_L_Conflict_FR_01.et";
 	protected static const ResourceName BARRACKS_PLAYER = "{61366D745E1DA797}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatLarge/E_LivingArea_L_Conflict_FR_01.et";
+	protected static const ResourceName BARRACKS_SMALL = "{3F30453DFFAFEEF7}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_LivingArea_S_Conflict_FR_01.et";
 	protected static const ResourceName GARAGE_LIGHT = "{6DD922F29E37B45B}PrefabsEditable/Auto/Props/Military/Compositions/FR/E_VehicleService_FR_Small.et";
 	protected static const ResourceName GARAGE_HEAVY = "{6D40AC52AAB964D1}PrefabsEditable/Auto/Props/Military/Compositions/FR/E_VehicleService_FR_Large.et";
 	protected static const ResourceName REPAIR_RAMP = "{74FAABE8512145EF}Prefabs/Structures/Industrial/Repair/RampVehicle_01/RampVehicle_01_metal.et";
@@ -300,7 +301,7 @@ class HAM_MasterBases
 		if (prefab.Contains("Antenna_S_US") || prefab.Contains("Antenna_01"))
 			return true;
 
-		if (prefab.Contains("HAM_MasterBase") || prefab.Contains("HAM_ArsenalBoard"))
+		if (prefab.Contains("HAM_MasterBase"))
 			return true;
 
 		return false;
@@ -1633,7 +1634,7 @@ class HAM_MasterBases
 			return false;
 
 		string name = prop.GetPrefabData().GetPrefabName();
-		return name.Contains("LivingArea_L_Conflict");
+		return name.Contains("LivingArea_L_Conflict") || name.Contains("LivingArea_S_Conflict");
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -2523,7 +2524,7 @@ modded class SCR_CampaignSeizingComponent
 		if (!faction)
 			return null;
 
-		if (faction.GetFactionKey() == HAM_Units.CIVILIAN_FACTION)
+		if (HAM_Units.IsCivilianFaction(faction.GetFactionKey()))
 			return null;
 
 		// Corps ou entité sans contrôleur : ça ne doit plus bloquer la saisie après un restart.

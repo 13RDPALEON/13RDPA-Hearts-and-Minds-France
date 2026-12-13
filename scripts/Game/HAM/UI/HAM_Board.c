@@ -236,15 +236,49 @@ class HAM_ResourceBoardMenu : ChimeraMenuBase
 		s_Live = m_Handler;
 		root.AddHandler(m_Handler);
 		m_Handler.Bind();
+		HAM_MenuPad.FocusListOrClose(root);
+		HAM_MenuPad.AttachCursor(root);
+	}
 
-		WorkspaceWidget workspace = GetGame().GetWorkspace();
-		if (workspace)
-			workspace.SetFocusedWidget(root);
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		HAM_MenuPad.TickCursor();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override void OnMenuFocusLost()
+	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+		super.OnMenuFocusLost();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void OnPadBack()
+	{
+		Close();
 	}
 
 	//------------------------------------------------------------------------------------------------
 	override void OnMenuClose()
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+
+		HAM_MenuPad.DetachCursor();
 		super.OnMenuClose();
 		s_Live = null;
 		m_Handler = null;
@@ -361,6 +395,7 @@ class HAM_ResourceBoardHandler : ScriptedWidgetEventHandler
 		CopyS(targets, m_aTargets);
 		CopyS(missions, m_aMissions);
 		Paint();
+		RefocusPad();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -705,6 +740,7 @@ class HAM_ResourceBoardHandler : ScriptedWidgetEventHandler
 
 			m_iPage = 0;
 			Paint();
+			RefocusPad();
 			return true;
 		}
 
@@ -714,6 +750,7 @@ class HAM_ResourceBoardHandler : ScriptedWidgetEventHandler
 			m_iPage = 0;
 			ResetSearch();
 			Paint();
+			RefocusPad();
 			return true;
 		}
 
@@ -725,6 +762,7 @@ class HAM_ResourceBoardHandler : ScriptedWidgetEventHandler
 				m_iPage = 0;
 
 			Paint();
+			RefocusPad();
 			return true;
 		}
 
@@ -734,7 +772,14 @@ class HAM_ResourceBoardHandler : ScriptedWidgetEventHandler
 			return true;
 
 		Choose(m_aRowKeys[index]);
+		RefocusPad();
 		return true;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void RefocusPad()
+	{
+		HAM_MenuPad.FocusListOrClose(m_wRoot);
 	}
 
 	//------------------------------------------------------------------------------------------------

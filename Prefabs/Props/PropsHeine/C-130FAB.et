@@ -36,6 +36,8 @@ GenericEntity : "{DED4DB7D08E6E0BE}Prefabs/Structures/Military/Radar/ApproachRad
   SCR_EditableEntityComponent "{61E70EAE272050EA}" {
    m_UIInfo SCR_EditableEntityUIInfo "{61E70EAE272050E9}" {
     Name "C-130 FAB"
+    Icon "{A13D4A0200010009}UI/HAM/Previews/HAM_C130.edds"
+    m_Image "{A13D4A0200010009}UI/HAM/Previews/HAM_C130.edds"
     m_aAuthoredLabels {
      ENTITYTYPE_OBJECT FACTION_NONE CONTENT_MODDED
     }

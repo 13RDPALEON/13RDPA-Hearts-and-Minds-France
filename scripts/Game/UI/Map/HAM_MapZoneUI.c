@@ -303,18 +303,7 @@ class HAM_MapZoneUI : SCR_CampaignMapUIElement
 	override bool OnMouseEnter(Widget w, int x, int y)
 	{
 		super.OnMouseEnter(w, x, y);
-		m_bHighlighted = true;
-
-		if (w.Type() == ButtonWidget)
-			AnimExpand();
-
-		if (m_wServices)
-			m_wServices.SetVisible(true);
-
-		if (m_wInfoText)
-			m_wInfoText.SetVisible(true);
-
-		m_wRoot.SetZOrder(1);
+		HAM_Highlight(w, true);
 		return false;
 	}
 
@@ -322,14 +311,52 @@ class HAM_MapZoneUI : SCR_CampaignMapUIElement
 	override bool OnMouseLeave(Widget w, Widget enterW, int x, int y)
 	{
 		super.OnMouseLeave(w, enterW, x, y);
+		HAM_Highlight(w, false);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Manette / console : le focus stick remplace le survol souris sur les icônes de zone.
+	override bool OnFocus(Widget w, int x, int y)
+	{
+		HAM_Highlight(w, true);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	override bool OnFocusLost(Widget w, int x, int y)
+	{
+		HAM_Highlight(w, false);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void HAM_Highlight(Widget w, bool on)
+	{
+		if (on)
+		{
+			m_bHighlighted = true;
+			if (w && w.Type() == ButtonWidget)
+				AnimExpand();
+
+			if (m_wServices)
+				m_wServices.SetVisible(true);
+
+			if (m_wInfoText)
+				m_wInfoText.SetVisible(true);
+
+			if (m_wRoot)
+				m_wRoot.SetZOrder(1);
+			return;
+		}
+
 		AnimCollapse();
 		m_bHighlighted = false;
-
 		if (m_wInfoText)
 			m_wInfoText.SetVisible(false);
 
-		m_wRoot.SetZOrder(0);
-		return false;
+		if (m_wRoot)
+			m_wRoot.SetZOrder(0);
 	}
 
 	//------------------------------------------------------------------------------------------------

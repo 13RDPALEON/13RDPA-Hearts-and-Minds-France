@@ -21,8 +21,8 @@ SCR_DestructibleBuildingEntity : "{74FAABE8512145EF}Prefabs/Structures/Industria
    m_Flags PLACEABLE
    m_UIInfo SCR_EditableEntityUIInfo "{6A5F02B1000000A4}" {
     Name "Rampe véhicule"
-    Icon "{03406DAD80009A4F}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_Repairing_Station.edds"
-    m_Image "{41D4D216FD6A2FE2}UI/Textures/EditorPreviews/Auto/Structures/Industrial/Repair/E_RampVehicle_01_metal.edds"
+    Icon "{A13D4A0200010005}UI/HAM/Previews/HAM_RampVehicle.edds"
+    m_Image "{A13D4A0200010005}UI/HAM/Previews/HAM_RampVehicle.edds"
     m_aAutoLabels {
      ENTITYTYPE_COMPOSITION FACTION_FRANCE SLOT_FLAT_SMALL SLOT_FLAT_MEDIUM SLOT_FLAT_LARGE TRAIT_REPAIRING SERVICE_REPAIR THEME_MILITARY SIZE_L CONTENT_MODDED
     }

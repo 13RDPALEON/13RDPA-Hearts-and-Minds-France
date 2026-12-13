@@ -615,6 +615,8 @@ class HAM_Intel
 			if (wave.m_aBodies && wave.m_aBodies.Find(body) < 0)
 				wave.m_aBodies.Insert(body);
 
+			EnsureCivilian(body);
+
 			wave.m_iSpawned++;
 		}
 
@@ -667,6 +669,7 @@ class HAM_Intel
 		if (civilian)
 		{
 			HAM_Util.PlaceUpright(civilian, spot);
+			EnsureCivilian(civilian);
 			wave.m_State.m_aCivilians.Insert(civilian);
 			if (!wave.m_aBodies)
 				wave.m_aBodies = {};
@@ -1297,14 +1300,27 @@ class HAM_Intel
 		if (!FindTrafficRoad(origin, reach, road))
 			return;
 
-		array<vector> route = {};
-		if (!HAM_Util.RoadTour(road, route) && !HAM_Util.RoadPolyline(road, route))
+		if (HAM_Devices.NearIed(road, 50))
+		{
+			HAM_Util.Info(string.Format("WP civil : spawn refusé (IED) à <%1,%2>", Math.Round(road[0]), Math.Round(road[2])));
 			return;
+		}
+
+		array<vector> route = {};
+		if (!HAM_Util.RoadDriveRoute(road, route, 700, 50))
+		{
+			HAM_Util.Info(string.Format("WP civil : spawn refusé (pas de trajet) à <%1,%2>", Math.Round(road[0]), Math.Round(road[2])));
+			return;
+		}
 
 		ResourceName prefab = TrafficPrefab(Math.RandomInt(0, 4));
-		Vehicle vehicle = HAM_Garrison.SpawnCrewedVehicle(prefab, route[0], Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 30, null, false, ResourceName.Empty);
+		HAM_Util.LogRoute("WP civil spawn", route);
+		Vehicle vehicle = HAM_Garrison.SpawnCrewedVehicle(prefab, route[0], Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, null, false, ResourceName.Empty);
 		if (!vehicle)
+		{
+			HAM_Util.Info(string.Format("WP civil : SpawnCrewedVehicle échoué (%1)", HAM_Util.PrefabFileName(prefab)));
 			return;
+		}
 
 		if (!s_aRoadCars)
 			s_aRoadCars = {};
@@ -1312,7 +1328,7 @@ class HAM_Intel
 		HAM_RoadCar car = new HAM_RoadCar();
 		car.m_Vehicle = vehicle;
 		s_aRoadCars.Insert(car);
-		HAM_Util.Info(string.Format("Circulation civile : %1", HAM_Util.PrefabFileName(prefab)));
+		HAM_Util.Info(string.Format("Circulation civile : %1, %2 WP en file d'attente équipage", HAM_Util.PrefabFileName(prefab), route.Count()));
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1337,12 +1353,12 @@ class HAM_Intel
 			if (HAM_Util.RoadPoint(pos, 150, road) && HAM_Util.VehicleSpot(road) && HAM_Util.SpawnClearOfPlayers(road))
 			{
 				array<vector> route = {};
-				if (!HAM_Util.RoadTour(road, route) && !HAM_Util.RoadPolyline(road, route))
+				if (HAM_Devices.NearIed(road, 50) || !HAM_Util.RoadDriveRoute(road, route, 700, 50))
 					route = {};
 
 				Vehicle car = null;
 				if (!route.IsEmpty())
-					car = HAM_Garrison.SpawnCrewedVehicle(TrafficPrefab(Math.RandomInt(0, 4)), route[0], Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 30, null, false, ResourceName.Empty);
+					car = HAM_Garrison.SpawnCrewedVehicle(TrafficPrefab(Math.RandomInt(0, 4)), route[0], Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, null, false, ResourceName.Empty);
 				if (car)
 				{
 					into.Insert(car);
@@ -1417,7 +1433,7 @@ class HAM_Intel
 		{
 			foreach (vector used : s_aTrafficRoads)
 			{
-				if (vector.DistanceXZ(used, road) < 140)
+				if (vector.DistanceXZ(used, road) < 200)
 					return true;
 			}
 		}
@@ -1427,7 +1443,7 @@ class HAM_Intel
 
 		foreach (HAM_RoadCar car : s_aRoadCars)
 		{
-			if (car && car.m_Vehicle && vector.DistanceXZ(car.m_Vehicle.GetOrigin(), road) < 40)
+			if (car && car.m_Vehicle && vector.DistanceXZ(car.m_Vehicle.GetOrigin(), road) < 180)
 				return true;
 		}
 
@@ -1555,12 +1571,7 @@ class HAM_Intel
 		}
 
 		SetCivilianCalm(car.m_Talker);
-		if (car.m_Talker.GetPrefabData())
-		{
-			string prefab = car.m_Talker.GetPrefabData().GetPrefabName();
-			if (!prefab.Contains("HAM_CIV"))
-				AttachAction(HAM_Units.CIVILIAN_TALK_ACTION, car.m_Talker, Vector(0, 1.2, 0));
-		}
+		EnsureCivilian(car.m_Talker);
 
 		car.m_Task = CreateHailTask(car.m_Talker);
 		HAM_Mission.Notify("Civil", "Un civil s'est arrêté sur la route. Il veut vous parler.", 8);
@@ -1627,6 +1638,53 @@ class HAM_Intel
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Les civils du mod portent déjà les actions. On ne fait que les calmer et les passer en CIV.
+	static void EnsureCivilian(IEntity body)
+	{
+		if (!body || !Replication.IsServer())
+			return;
+
+		FactionAffiliationComponent affiliation = FactionAffiliationComponent.Cast(body.FindComponent(FactionAffiliationComponent));
+		if (affiliation)
+			affiliation.SetAffiliatedFactionByKey(HAM_Units.CIVILIAN_FACTION);
+
+		SetCivilianCalm(body);
+		if (HasTalkAction(body))
+			return;
+
+		AttachAction(HAM_Units.CIVILIAN_TALK_ACTION, body, Vector(0, 1.2, 0));
+	}
+
+	protected static bool HasTalkAction(IEntity body)
+	{
+		ActionsManagerComponent manager = ActionsManagerComponent.Cast(body.FindComponent(ActionsManagerComponent));
+		if (manager)
+		{
+			array<BaseUserAction> actions = {};
+			manager.GetActionsList(actions);
+			foreach (BaseUserAction action : actions)
+			{
+				if (HAM_CivilianInfoUserAction.Cast(action) || HAM_CivilianBananaUserAction.Cast(action))
+					return true;
+			}
+		}
+
+		IEntity child = body.GetChildren();
+		while (child)
+		{
+			if (child.GetPrefabData())
+			{
+				string name = child.GetPrefabData().GetPrefabName();
+				if (name.Contains("HAM_CivilianTalkAction"))
+					return true;
+			}
+
+			child = child.GetSibling();
+		}
+
+		return false;
+	}
+
 	//! Entité d'action posée sur un personnage et accrochée à lui.
 	//! Les autres actions du civil occupent le même point : on les retire le temps du rapport.
 	protected static void ClearTalkActions(IEntity civilian)
@@ -1741,7 +1799,7 @@ class HAM_Intel
 		string factionKey = HAM_Util.FactionKey(victim);
 		HAM_Settings settings = HAM_Settings.Get();
 		bool playerKill = PlayerKill(data);
-		if (factionKey == HAM_Units.CIVILIAN_FACTION)
+		if (HAM_Units.IsCivilianFaction(factionKey))
 		{
 			if (playerKill && !RepCounted(victim))
 			{

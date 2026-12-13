@@ -1064,13 +1064,7 @@ modded class SCR_GroupsManagerComponent
 			}
 		}
 
-		foreach (HAM_13RDPALobbyGroupDef expectedDef : HAM_GroupAccessHelper.GetLobbyGroupDefs())
-		{
-			if (!expectedDef || bestGroups.Contains(expectedDef.m_eRole))
-				continue;
-
-			Print(string.Format("[13RDPA H&M] Groupe manquant après purge: %1", expectedDef.m_sName), LogLevel.WARNING);
-		}
+		// Les rôles absents sont recréés juste après dans HAM_SpawnMissingLobbyGroups — pas un WARNING.
 	}
 
 	//------------------------------------------------------------------------------------------------

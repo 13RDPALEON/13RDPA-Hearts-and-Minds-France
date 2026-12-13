@@ -24,8 +24,8 @@ GenericEntity {
    m_Flags PLACEABLE
    m_UIInfo SCR_EditableEntityUIInfo "{6A5F02B100000079}" {
     Name "Mannequin de tenue"
-    Icon "{03406DAD80009A4F}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_Repairing_Station.edds"
-    m_Image "{03406DAD80009A4F}UI/Textures/Editor/EditableEntities/Systems/EditableEntity_Repairing_Station.edds"
+    Icon "{A13D4A0200010007}UI/HAM/Previews/HAM_LoadoutMannequin.edds"
+    m_Image "{A13D4A0200010007}UI/HAM/Previews/HAM_LoadoutMannequin.edds"
     m_aAutoLabels {
      ENTITYTYPE_COMPOSITION FACTION_FRANCE SLOT_FLAT_SMALL SLOT_FLAT_MEDIUM SLOT_FLAT_LARGE THEME_MILITARY SIZE_S CONTENT_MODDED
     }

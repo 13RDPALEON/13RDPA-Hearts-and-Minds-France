@@ -485,9 +485,12 @@ modded class SCR_AIGroupUtilityComponent : SCR_AIBaseUtilityComponent
         HAM_DeliverLimitedContactReport(enemy, pos, enemyFaction, timestamp, HAM_AISettingsComponent.HAM_ReconDronesAlertCount());
     }
 
+    //! Un contact n'alerte que les groupes amis les plus proches, pas toute la portée.
+    protected static const int SHARE_NEAREST = 4;
+
     protected void HAM_DeliverLimitedContactReport(IEntity enemy, vector pos, Faction enemyFaction, float timestamp, int maxGroups)
     {
-        if (!enemy || !m_Owner)
+        if (!enemy || !m_Owner || maxGroups < 1)
             return;
 
         float range = HAM_AISettingsComponent.HAM_ContactShareRange();
@@ -516,6 +519,9 @@ modded class SCR_AIGroupUtilityComponent : SCR_AIBaseUtilityComponent
             if (dist > range)
                 continue;
 
+            if (distances.Count() >= maxGroups && dist >= distances[distances.Count() - 1])
+                continue;
+
             int index = distances.Count();
             for (int i = 0; i < distances.Count(); i++)
             {
@@ -528,64 +534,26 @@ modded class SCR_AIGroupUtilityComponent : SCR_AIBaseUtilityComponent
 
             nearest.InsertAt(group, index);
             distances.InsertAt(dist, index);
+            if (nearest.Count() > maxGroups)
+            {
+                nearest.Remove(nearest.Count() - 1);
+                distances.Remove(distances.Count() - 1);
+            }
         }
 
-        int delivered = 0;
         foreach (SCR_AIGroup target : nearest)
         {
-            if (delivered >= maxGroups)
-                break;
-
             SCR_AIGroupUtilityComponent otherUtility = SCR_AIGroupUtilityComponent.Cast(target.FindComponent(SCR_AIGroupUtilityComponent));
             if (!otherUtility || !otherUtility.m_Perception)
                 continue;
 
             otherUtility.m_Perception.AddOrUpdateGunshot(enemy, pos, enemyFaction, timestamp, false);
-            delivered++;
         }
     }
 
     protected void HAM_DeliverContactReport(IEntity enemy, vector pos, Faction enemyFaction, float timestamp)
     {
-        if (!enemy || !m_Owner)
-            return;
-
-        float range = HAM_AISettingsComponent.HAM_ContactShareRange();
-        if (range <= 0)
-            return;
-
-        Faction myFaction = m_Owner.GetFaction();
-        if (!myFaction)
-            return;
-
-        AIWorld aiWorld = GetGame().GetAIWorld();
-        if (!aiWorld)
-            return;
-
-        array<AIAgent> agents = {};
-        aiWorld.GetAIAgents(agents);
-
-        foreach (AIAgent agent : agents)
-        {
-            SCR_AIGroup group = SCR_AIGroup.Cast(agent);
-            if (!group || group == m_Owner)
-                continue;
-
-            Faction otherFaction = group.GetFaction();
-            if (!otherFaction || !myFaction.IsFactionFriendly(otherFaction))
-                continue;
-
-            if (vector.Distance(pos, group.GetCenterOfMass()) > range)
-                continue;
-
-            SCR_AIGroupUtilityComponent otherUtility = SCR_AIGroupUtilityComponent.Cast(
-                group.FindComponent(SCR_AIGroupUtilityComponent));
-
-            if (!otherUtility || !otherUtility.m_Perception)
-                continue;
-
-            otherUtility.m_Perception.AddOrUpdateGunshot(enemy, pos, enemyFaction, timestamp, false);
-        }
+        HAM_DeliverLimitedContactReport(enemy, pos, enemyFaction, timestamp, SHARE_NEAREST);
     }
 
     override void EOnInit(IEntity owner)

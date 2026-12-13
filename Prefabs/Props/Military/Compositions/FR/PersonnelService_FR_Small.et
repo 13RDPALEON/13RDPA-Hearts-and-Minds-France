@@ -1,0 +1,31 @@
+GenericEntity : "{59D6B1466E9A7A64}Prefabs/Props/Military/Compositions/US/PersonnelService_US.et" {
+ ID "F0DBA538AC2A0552"
+ components {
+  SCR_CampaignBuildingProviderComponent "{5ED7185081A6289C}" {
+   m_iRank PRIVATE
+   m_aAvailableTraits {
+    ENTITYTYPE_GROUP
+   }
+  }
+  SCR_CatalogEntitySpawnerComponent "{5D22B968C43A4643}" {
+   m_fMaxSlotDistance 6
+   m_aAllowedLabels {
+    ROLE_RIFLEMAN ROLE_AMMOBEARER ROLE_LEADER ROLE_GRENADIER ROLE_MACHINEGUNNER ROLE_ANTITANK
+   }
+  }
+  SCR_DefenderSpawnerComponent "{5CB6953C73654220}" {
+   m_fMaxSlotDistance 6
+   m_aAllowedLabels {
+    GROUPSIZE_SMALL GROUPSIZE_MEDIUM
+   }
+   m_aIgnoredLabels {
+    TRAIT_MEDICAL TRAIT_OPTICS
+   }
+  }
+  SCR_FactionAffiliationComponent "{5D22B92ED7E59790}" {
+   "faction affiliation" "FR"
+  }
+ }
+ coords 3.361 -0.088 -6.797
+ angles 0 -90 0
+}

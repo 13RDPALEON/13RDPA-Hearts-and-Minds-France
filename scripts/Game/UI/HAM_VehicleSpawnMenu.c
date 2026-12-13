@@ -97,10 +97,44 @@ class HAM_VehicleSpawnMenu : ChimeraMenuBase
 		root.AddHandler(m_Handler);
 		m_Handler.Bind();
 		HAM_VehicleSpawnUI.Remember(this, m_Handler);
+		HAM_MenuPad.FocusListOrClose(root);
+		HAM_MenuPad.AttachCursor(root);
+	}
+
+	override void OnMenuUpdate(float tDelta)
+	{
+		super.OnMenuUpdate(tDelta);
+		HAM_MenuPad.TickCursor();
+	}
+
+	override void OnMenuFocusGained()
+	{
+		super.OnMenuFocusGained();
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.AddActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+	}
+
+	override void OnMenuFocusLost()
+	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+		super.OnMenuFocusLost();
+	}
+
+	protected void OnPadBack()
+	{
+		HAM_VehicleSpawnUI.Close();
 	}
 
 	override void OnMenuClose()
 	{
+		InputManager input = GetGame().GetInputManager();
+		if (input)
+			input.RemoveActionListener("MenuBack", EActionTrigger.DOWN, OnPadBack);
+
+		HAM_MenuPad.DetachCursor();
 		super.OnMenuClose();
 		m_Handler = null;
 		HAM_VehicleSpawnUI.Forget();
@@ -1216,6 +1250,7 @@ class HAM_VehicleSpawnHandler : ScriptedWidgetEventHandler
 			{
 				m_iPage = m_iPage - 1;
 				Paint();
+				HAM_MenuPad.FocusListOrClose(m_wRoot);
 			}
 			return true;
 		}
@@ -1230,6 +1265,7 @@ class HAM_VehicleSpawnHandler : ScriptedWidgetEventHandler
 			{
 				m_iPage = m_iPage + 1;
 				Paint();
+				HAM_MenuPad.FocusListOrClose(m_wRoot);
 			}
 			return true;
 		}
@@ -1238,6 +1274,7 @@ class HAM_VehicleSpawnHandler : ScriptedWidgetEventHandler
 		{
 			int local = name.Substring(4, name.Length() - 4).ToInt();
 			Select(m_iPage * PAGE_SIZE + local);
+			HAM_MenuPad.FocusNamed(m_wRoot, "Validate");
 			return true;
 		}
 

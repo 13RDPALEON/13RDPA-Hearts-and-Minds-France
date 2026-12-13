@@ -699,11 +699,6 @@ class HAM_Mission
 			deposit.m_Prop = PlaceProp(HAM_Units.ZONE_DEPOSIT, deposit.m_Def.m_sName, HAM_ERole.DEPOSIT, deposit.Pos());
 		}
 
-		vector hqPos = s_HqPoint.m_vPos;
-		if (s_HqBase)
-			hqPos = s_HqBase.GetOwner().GetOrigin();
-
-		PlaceArsenalBoard(hqPos);
 		HAM_MasterBases.PlaceAll();
 		LogZonePrefabSummary();
 		GetGame().GetCallqueue().CallLater(HAM_Save.SpawnBuilt, 2500, false);
@@ -1520,51 +1515,6 @@ class HAM_Mission
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static void PlaceArsenalBoard(vector hqPos)
-	{
-		SCR_EditableEntityCore core = SCR_EditableEntityCore.Cast(SCR_EditableEntityCore.GetInstance(SCR_EditableEntityCore));
-		IEntity keep;
-		float keepSq;
-		if (core)
-		{
-			set<SCR_EditableEntityComponent> entities = new set<SCR_EditableEntityComponent>();
-			core.GetAllEntities(entities);
-			foreach (SCR_EditableEntityComponent editable : entities)
-			{
-				if (!editable)
-					continue;
-
-				IEntity ent = editable.GetOwner();
-				if (!ent || !ent.GetPrefabData())
-					continue;
-
-				if (!ent.GetPrefabData().GetPrefabName().Contains("HAM_ArsenalBoard"))
-					continue;
-
-				float distSq = vector.DistanceSqXZ(ent.GetOrigin(), hqPos);
-				if (keep && distSq >= keepSq)
-					continue;
-
-				keep = ent;
-				keepSq = distSq;
-			}
-		}
-
-		if (keep)
-		{
-			HAM_Util.Forget(keep);
-			CountZonePrefab(false);
-			return;
-		}
-
-		IEntity board = HAM_Util.Spawn(HAM_Units.ARSENAL_BOARD, hqPos + Vector(18, 0, 6), 0);
-		if (board)
-			CountZonePrefab(true);
-		else
-			FailZonePrefab("panneau arsenal");
-	}
-
-	//------------------------------------------------------------------------------------------------
 	protected static IEntity PlaceProp(ResourceName prefab, string zoneName, HAM_ERole role, vector pos)
 	{
 		HAM_ZoneComponent existing = HAM_ZoneComponent.Find(zoneName, role);
@@ -1872,6 +1822,9 @@ class HAM_Mission
 		HAM_Credit.OnBody(playerId);
 		HAM_AutoMajorRank.BindBody(playerId, body);
 		HAM_StartingLoadout.Schedule(playerId, body);
+		ScriptCallQueue queue = GetGame().GetCallqueue();
+		if (queue)
+			queue.CallLater(HAM_StartingLoadout.StripDocuments, 1200, false, body);
 	}
 
 	//------------------------------------------------------------------------------------------------

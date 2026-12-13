@@ -507,6 +507,27 @@ class HAM_Devices
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//------------------------------------------------------------------------------------------------
+	//! Évitement de trajet seulement : civils / ennemis ne déclenchent JAMAIS l'IED (joueurs seuls).
+	static bool NearIed(vector pos, float radius)
+	{
+		if (!s_aIedMines || radius <= 0)
+			return false;
+
+		float radiusSq = radius * radius;
+		foreach (IEntity mine : s_aIedMines)
+		{
+			if (!mine || HAM_Util.IsDead(mine))
+				continue;
+
+			if (vector.DistanceSqXZ(pos, mine.GetOrigin()) <= radiusSq)
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	static bool IsDevice(IEntity ent)
 	{
 		if (!s_mDevices || !ent)

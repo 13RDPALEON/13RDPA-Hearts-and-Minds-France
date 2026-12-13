@@ -2207,6 +2207,23 @@ modded class SCR_BaseGameMode
 		if (!Replication.IsServer() || !entity)
 			return;
 
+		if (ChimeraCharacter.Cast(entity))
+		{
+			GetGame().GetCallqueue().CallLater(HAM_StartingLoadout.StripDocuments, 1500, false, entity);
+			string key = HAM_Util.FactionKey(entity);
+			bool civilian = key == "MEC";
+			if (!civilian && entity.GetPrefabData())
+			{
+				string prefabName = entity.GetPrefabData().GetPrefabName();
+				civilian = prefabName.Contains("Character_MEC") || prefabName.Contains("HAM_MEC");
+			}
+
+			if (civilian)
+				GetGame().GetCallqueue().CallLater(HAM_Intel.EnsureCivilian, 800, false, entity);
+
+			return;
+		}
+
 		if (!Vehicle.Cast(entity))
 			return;
 
@@ -2232,6 +2249,8 @@ class HAM_VehicleDepotComponent : ScriptComponent
 
 		GetGame().GetCallqueue().CallLater(HAM_DepotEnsureArsenal, 1000, false, owner);
 		GetGame().GetCallqueue().CallLater(HAM_DepotEnsureSign, 1200, false, owner);
+		GetGame().GetCallqueue().CallLater(HAM_DepotKeepActions, 1500, false, owner);
+		GetGame().GetCallqueue().CallLater(HAM_DepotKeepActions, 20000, true, owner);
 		GetGame().GetCallqueue().CallLater(HAM_Logistics.RefreshSupplyReach, 2000, false);
 	}
 }
@@ -2266,6 +2285,57 @@ void HAM_DepotEnsureArsenal(IEntity depot)
 	depot.GetWorldTransform(mat);
 	mat[3] = depot.GetOrigin() + Vector(1.5, 0, 2.2);
 	box.SetWorldTransform(mat);
+	HAM_DepotSilence(box, false);
+}
+
+void HAM_DepotKeepActions(IEntity depot)
+{
+	if (!depot || !Replication.IsServer() || !depot.FindComponent(HAM_VehicleDepotComponent))
+		return;
+
+	depot.SetFlags(EntityFlags.ACTIVE, true);
+	HAM_DepotSilence(depot, true);
+
+	IEntity child = depot.GetChildren();
+	while (child)
+	{
+		if (child.FindComponent(SCR_ArsenalComponent))
+			HAM_DepotSilence(child, false);
+
+		child = child.GetSibling();
+	}
+}
+
+void HAM_DepotSilence(IEntity ent, bool keepDepot)
+{
+	if (!ent)
+		return;
+
+	ActionsManagerComponent manager = ActionsManagerComponent.Cast(ent.FindComponent(ActionsManagerComponent));
+	if (!manager)
+		return;
+
+	array<BaseUserAction> actions = {};
+	manager.GetActionsList(actions);
+	foreach (BaseUserAction action : actions)
+	{
+		if (action.GetOwner() != ent)
+			continue;
+
+		string kind = action.ClassName();
+		bool workshop = kind.Contains("HAM_VehicleDepot") || kind.Contains("Disassembly");
+		if (keepDepot)
+		{
+			if (workshop)
+				action.SetActionEnabled_S(true);
+			else if (kind.Contains("Arsenal") || kind.Contains("Inventory"))
+				action.SetActionEnabled_S(false);
+
+			continue;
+		}
+
+		action.SetActionEnabled_S(false);
+	}
 }
 
 void HAM_DepotEnsureSign(IEntity depot)

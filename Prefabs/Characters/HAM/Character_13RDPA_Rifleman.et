@@ -7,7 +7,8 @@ SCR_ChimeraCharacter : "{489FDF162CC24B7D}Prefabs/Characters/Factions/BLUFOR/AMF
   }
   SCR_EditableCharacterComponent "{520EA1D2F659C85C}" {
    m_UIInfo SCR_EditableEntityUIInfo "{5298E609432D192D}" {
-    Name "Fusilier"
+    Name "ALPHA"
+    Icon "{AE53796BC5D21A08}UI/Textures/Editor/EditableEntities/Characters/EditableEntity_Character_Rifleman.edds"
     m_sFaction "FR"
    }
    m_VariantData SCR_EditableEntityVariantData "{691A90E57B84484C}" {
@@ -48,16 +49,18 @@ SCR_ChimeraCharacter : "{489FDF162CC24B7D}Prefabs/Characters/Factions/BLUFOR/AMF
   BaseLoadoutManagerComponent "{520EA1D2DB11821E}" {
    Slots {
     LoadoutSlotInfo Hat {
+     AreaType LoadoutHeadCoverArea "{5A68E3333F00B23A}" {
+     }
      Prefab "{5D7ED3A5CDA44FDE}Prefabs/Characters/HeadGear/BERET/beret_marron.et"
     }
     LoadoutSlotInfo Jacket {
-     Prefab "{CC317B6A2DA32016}Prefabs/Characters/Uniforms/T-Shirt/Shirt_ADT_tan_logo.et"
+     Prefab "{89CA23B61048FC7B}Prefabs/Characters/Uniforms/F3_Vest/F3_Vest_Rolled_DA.et"
     }
     LoadoutSlotInfo ArmoredVest {
      Enabled 0
     }
     LoadoutSlotInfo Pants {
-     Prefab "{B68982BCEE2AEAE6}Prefabs/Characters/Uniforms/F3_Pantalon/F3_Pantalon_BME.et"
+     Prefab "{F277891AB79F482D}Prefabs/Characters/Uniforms/F3_Pantalon/F3_Pantalon_DA.et"
     }
     LoadoutSlotInfo Boots {
      Prefab "{253C75176D3BF9A4}Prefabs/Characters/Footwear/Haix_Sable_Base.et"
@@ -66,37 +69,37 @@ SCR_ChimeraCharacter : "{489FDF162CC24B7D}Prefabs/Characters/Factions/BLUFOR/AMF
      Enabled 0
     }
     LoadoutSlotInfo Vest {
-     Enabled 1
-     Prefab "{B7E4C19A2D80F390}Prefabs/Characters/HAM/HAM_Ceinture_Lobby.et"
+     Enabled 0
     }
     LoadoutSlotInfo HandWear {
-     Prefab "{10F3F4B0F182F139}Prefabs/Characters/Handwear/gants_coyote_v2/gloves_coyote_v2_base.et"
+     Enabled 0
     }
    }
   }
   SCR_InventoryStorageManagerComponent "{520EA1D2DB118DE5}" {
    InitialInventoryItems {
     ItemsInitConfigurationItem "{B7E4C19A2D80F392}" {
-     TargetStorage "Prefabs/Characters/Uniforms/F3_Pantalon/F3_Pantalon_BME.et"
+     TargetStorage "Prefabs/Characters/Uniforms/F3_Vest/F3_Vest_Rolled_DA.et"
      PrefabsToSpawn {
-      "{B7E4C19A2D80F360}Prefabs/Items/Equipment/Radios/HAM_Radio_FR.et"
+      "{3A421547BC29F679}Prefabs/Items/Equipment/Flashlights/Flashlight_MX991/Flashlight_MX991.et"
+      "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+      "{78ED4FEF62BBA728}Prefabs/Items/Equipment/Watches/Watch_SandY184A.et"
      }
     }
     ItemsInitConfigurationItem "{B7E4C19A2D80F393}" {
-     TargetStorage "Prefabs/Characters/Uniforms/T-Shirt/Shirt_ADT_tan_logo.et"
+     TargetStorage "Prefabs/Characters/Uniforms/F3_Pantalon/F3_Pantalon_DA.et"
      PrefabsToSpawn {
-      "{973618F440464008}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_FR.et"
-     }
-    }
-    ItemsInitConfigurationItem "{B7E4C19A2D80F394}" {
-     TargetStorage "Prefabs/Characters/HAM/HAM_Pouch_Grenade_Compass.et"
-     PrefabsToSpawn {
-      "{61D4F80E49BF9B12}Prefabs/Items/Equipment/Compass/Compass_SY183.et"
+      "{B9441B4DFD925DAB}Prefabs/Items/Equipment/Radios/Radio_ANPRC68.et"
+      "{922F95F91943F69A}Prefabs/Items/Equipment/Maps/Map_Paper_01/PaperMap_01_folded_US.et"
+      "{6E35D94130954509}Prefabs/Items/Equipment/Accessories/ETool_ALICE/ETool_ALICE_FreeRoamBuilding_Gadget.et"
      }
     }
    }
   }
   HAM_Para_FreeFallComponent "{B7E4C19A2D80F3A1}" {
+  }
+  HAM_CorpsBeretComponent "{A13D4A0200050020}" {
+   m_sBeret "{5D7ED3A5CDA44FDE}Prefabs/Characters/HeadGear/BERET/beret_marron.et"
   }
  }
 }

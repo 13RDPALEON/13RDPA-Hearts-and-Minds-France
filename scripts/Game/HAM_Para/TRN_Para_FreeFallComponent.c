@@ -491,6 +491,7 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 	// speed screen FX (local player only)
 	protected static const ResourceName SPEEDFX_LAYOUT = "{69EE3A01C4F1BB07}UI/layouts/GMS_AirOps/GMS_FreeFallVignette.layout";
 	protected static const ResourceName FLIGHTHUD_LAYOUT = "{69EE3A01C4F3AA00}UI/layouts/GMS_AirOps/GMS_FlightHUD.layout";
+	protected static const ResourceName ALTITUDE_LAYOUT = "{B7E4C19A2D80F4D0}UI/layouts/HUD/HAM_Altimeter.layout";
 	// vanilla chromatic aberration post-process (same one regeneration uses)
 	// Own fixed-param post-process materials. The vanilla PP emats bind their
 	// parameters to the vanilla screen-effect scripts' statics (ChromAberrPP is
@@ -505,6 +506,16 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 	protected Widget m_wFlightHUD;
 	protected ImageWidget m_wHorizonLine;
 	protected TextWidget m_wPitchBankText;
+	protected Widget m_wAltimeter;
+	protected TextWidget m_wAltimeterValue;
+	protected TextWidget m_wSpeedValue;
+	protected Widget m_wOpenWarn;
+	protected int m_iAltimeterMeters;
+	protected int m_iShownSpeed;
+	protected float m_fSpeedSampleY;
+	protected float m_fSpeedSampleTime;
+	protected bool m_bSpeedSampled;
+	protected int m_iAltimeterTries;
 	protected float m_fShakeAccum;
 	protected bool m_bChromAber;
 	protected bool m_bSpeedDoF;
@@ -2232,6 +2243,223 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! Cadre dessiné en script : le layout ne sortait pas à l'écran.
+	protected void HAM_BuildAltimeter()
+	{
+		WorkspaceWidget workspace = GetGame().GetWorkspace();
+		if (!workspace)
+			return;
+
+		m_wAltimeter = workspace.CreateWidget(WidgetType.FrameWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, new Color(0.02, 0.05, 0.07, 0.92), 500);
+		if (!m_wAltimeter)
+			return;
+
+		FrameSlot.SetAnchorMin(m_wAltimeter, 1, 0);
+		FrameSlot.SetAnchorMax(m_wAltimeter, 1, 0);
+		FrameSlot.SetPos(m_wAltimeter, -176, 128);
+		FrameSlot.SetSize(m_wAltimeter, 156, 118);
+		m_wAltimeter.SetZOrder(500);
+
+		Widget titleW = workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.75, 0.9, 0.8, 1), 1, m_wAltimeter);
+		TextWidget title = TextWidget.Cast(titleW);
+		if (title)
+		{
+			title.SetText("ALT");
+			title.SetExactFontSize(14);
+			FrameSlot.SetPos(title, 8, 4);
+			FrameSlot.SetSize(title, 140, 16);
+		}
+
+		Widget valueW = workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.9, 1, 0.92, 1), 1, m_wAltimeter);
+		m_wAltimeterValue = TextWidget.Cast(valueW);
+		if (m_wAltimeterValue)
+		{
+			m_wAltimeterValue.SetText("--- m");
+			m_wAltimeterValue.SetExactFontSize(22);
+			FrameSlot.SetPos(m_wAltimeterValue, 8, 18);
+			FrameSlot.SetSize(m_wAltimeterValue, 140, 26);
+		}
+
+		Widget speedTitleW = workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.75, 0.9, 0.8, 1), 1, m_wAltimeter);
+		TextWidget speedTitle = TextWidget.Cast(speedTitleW);
+		if (speedTitle)
+		{
+			speedTitle.SetText("VIT");
+			speedTitle.SetExactFontSize(14);
+			FrameSlot.SetPos(speedTitle, 8, 50);
+			FrameSlot.SetSize(speedTitle, 140, 16);
+		}
+
+		Widget speedW = workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE, new Color(0.3, 0.95, 0.38, 1), 1, m_wAltimeter);
+		m_wSpeedValue = TextWidget.Cast(speedW);
+		if (m_wSpeedValue)
+		{
+			m_wSpeedValue.SetText("--- m/s");
+			m_wSpeedValue.SetExactFontSize(22);
+			FrameSlot.SetPos(m_wSpeedValue, 8, 68);
+			FrameSlot.SetSize(m_wSpeedValue, 140, 28);
+		}
+
+		m_iAltimeterMeters = -1;
+		m_iShownSpeed = -1;
+
+		m_wOpenWarn = workspace.CreateWidget(WidgetType.TextWidgetTypeID, WidgetFlags.VISIBLE | WidgetFlags.IGNORE_CURSOR, new Color(1, 0.12, 0.1, 1), 600);
+		TextWidget warn = TextWidget.Cast(m_wOpenWarn);
+		if (warn)
+		{
+			warn.SetText("OUVERTURE CRITIQUE");
+			warn.SetExactFontSize(36);
+			FrameSlot.SetAnchorMin(warn, 0.5, 0.5);
+			FrameSlot.SetAnchorMax(warn, 0.5, 0.5);
+			FrameSlot.SetAlignment(warn, 0.5, 0.5);
+			FrameSlot.SetPos(warn, -260, -24);
+			FrameSlot.SetSize(warn, 520, 48);
+			warn.SetZOrder(600);
+			warn.SetVisible(false);
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void HAM_ApplyAltimeterColor(int meters)
+	{
+		if (!m_wAltimeterValue)
+			return;
+
+		if (meters >= 350)
+			m_wAltimeterValue.SetColor(new Color(0.3, 0.95, 0.38, 1));
+		else if (meters >= 250)
+			m_wAltimeterValue.SetColor(new Color(1, 0.58, 0.08, 1));
+		else
+			m_wAltimeterValue.SetColor(new Color(1, 0.15, 0.12, 1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected float HAM_ReadTravelSpeed(IEntity owner)
+	{
+		float y = owner.GetOrigin()[1];
+		float now = 0;
+		BaseWorld world = owner.GetWorld();
+		if (world)
+			now = world.GetWorldTime() * 0.001;
+
+		float fallen = 0;
+		if (m_bSpeedSampled)
+		{
+			float dt = now - m_fSpeedSampleTime;
+			if (dt > 0.05 && dt < 1.0)
+				fallen = Math.AbsFloat(y - m_fSpeedSampleY) / dt;
+		}
+		m_fSpeedSampleY = y;
+		m_fSpeedSampleTime = now;
+		m_bSpeedSampled = true;
+
+		float horiz = m_vFlightVel.Length();
+		if (m_bCanopy)
+			horiz = Math.Max(horiz, m_fAirspeed);
+
+		float vertical = Math.Max(fallen, Math.AbsFloat(m_fVerticalVel));
+		if (m_bMeasuredValid)
+			vertical = Math.Max(vertical, m_fMeasuredDown);
+
+		Physics phys = owner.GetPhysics();
+		if (phys)
+			vertical = Math.Max(vertical, Math.AbsFloat(phys.GetVelocity()[1]));
+
+		return Math.Sqrt(horiz * horiz + vertical * vertical);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void HAM_UpdateSpeedLine(IEntity owner)
+	{
+		if (!m_wSpeedValue || !owner)
+			return;
+
+		int shown = Math.Round(HAM_ReadTravelSpeed(owner));
+		if (shown < 0)
+			shown = 0;
+		if (shown == m_iShownSpeed)
+			return;
+
+		m_iShownSpeed = shown;
+		m_wSpeedValue.SetText(string.Format("%1 m/s", shown));
+		if (shown >= 30)
+			m_wSpeedValue.SetColor(new Color(1, 0.15, 0.12, 1));
+		else if (shown >= 20)
+			m_wSpeedValue.SetColor(new Color(1, 0.58, 0.08, 1));
+		else
+			m_wSpeedValue.SetColor(new Color(0.3, 0.95, 0.38, 1));
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected void HAM_UpdateOpenWarning(int meters)
+	{
+		if (!m_wOpenWarn)
+			return;
+
+		bool critical = meters >= 0 && meters < 190 && !m_bCanopy;
+		m_wOpenWarn.SetVisible(critical);
+		if (critical)
+			m_wOpenWarn.SetZOrder(600);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Petit cadran local : hauteur au-dessus du sol, visible toute la chute
+	//! (voile ouverte comprise) et retiré à l'atterrissage.
+	protected void HAM_UpdateAltimeter()
+	{
+		if (!HAM_Para_IsLocalPlayer())
+			return;
+
+		if (!m_wAltimeter && m_iAltimeterTries < 8)
+		{
+			m_iAltimeterTries++;
+			HAM_BuildAltimeter();
+		}
+
+		if (m_wAltimeter)
+		{
+			m_wAltimeter.SetVisible(true);
+			m_wAltimeter.SetOpacity(1);
+			m_wAltimeter.SetZOrder(500);
+		}
+
+		IEntity owner = GetOwner();
+		if (!owner)
+			return;
+
+		HAM_UpdateSpeedLine(owner);
+
+		if (!m_wAltimeterValue)
+			return;
+
+		float agl = GetHeightAGL(owner);
+		if (agl >= HAM_Para_AGL_UNKNOWN * 0.5)
+		{
+			if (m_iAltimeterMeters != -2)
+			{
+				m_iAltimeterMeters = -2;
+				m_wAltimeterValue.SetText("—");
+				m_wAltimeterValue.SetColor(new Color(0.3, 0.95, 0.38, 1));
+			}
+			HAM_UpdateOpenWarning(-1);
+			return;
+		}
+
+		int meters = Math.Round(agl);
+		if (meters < 0)
+			meters = 0;
+
+		if (meters != m_iAltimeterMeters)
+		{
+			m_iAltimeterMeters = meters;
+			m_wAltimeterValue.SetText(string.Format("%1 m", meters));
+			HAM_ApplyAltimeterColor(meters);
+		}
+
+		HAM_UpdateOpenWarning(meters);
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Speed screen FX (local player only): vignette that closes in and wind
 	//! buffeting shake, both ramping with total airspeed
 	protected void UpdateSpeedFX(float timeSlice)
@@ -2516,6 +2744,23 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 			m_wHorizonLine = null;
 			m_wPitchBankText = null;
 		}
+
+		if (m_wAltimeter)
+		{
+			m_wAltimeter.RemoveFromHierarchy();
+			m_wAltimeter = null;
+			m_wAltimeterValue = null;
+			m_wSpeedValue = null;
+		}
+		if (m_wOpenWarn)
+		{
+			m_wOpenWarn.RemoveFromHierarchy();
+			m_wOpenWarn = null;
+		}
+		m_iAltimeterMeters = -1;
+		m_iShownSpeed = -1;
+		m_bSpeedSampled = false;
+		m_iAltimeterTries = 0;
 
 		// clear against the camera the effect was SET on, never the current
 		// one: a camera change in between (death cam, spectator, vehicle)
@@ -3005,6 +3250,9 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 				inY = moveDir[2] * scale;
 			}
 		}
+
+		if (HAM_Para_IsLocalPlayer())
+			HAM_UpdateAltimeter();
 
 		if (m_bCanopy)
 		{
@@ -3674,10 +3922,26 @@ class HAM_Para_FreeFallComponent : ScriptComponent
 
 	void HAM_Para_BeginDrop()
 	{
+		IEntity owner = GetOwner();
+		if (owner)
+		{
+			if (!m_AnimComponent)
+				m_AnimComponent = CharacterAnimationComponent.Cast(owner.FindComponent(CharacterAnimationComponent));
+
+			if (!m_Controller)
+				m_Controller = CharacterControllerComponent.Cast(owner.FindComponent(CharacterControllerComponent));
+
+			SetEventMask(owner, EntityEvent.FRAME | EntityEvent.POSTFRAME);
+			owner.SetFlags(EntityFlags.ACTIVE, true);
+		}
+
 		m_bBypassHeightGate = true;
 		vector down = "0 -2 0";
 		StartFreeFall(down);
 		m_bBypassHeightGate = false;
+
+		if (!m_bFreeFalling)
+			Print("[HAM_Para_FreeFall] BeginDrop n'a pas engagé la chute", LogLevel.WARNING);
 	}
 
 	//------------------------------------------------------------------------------------------------
