@@ -14,6 +14,11 @@ modded class SCR_PlayerController
 		Rpc(HAM_RpcVehicleBoardShown, prefab, shown);
 	}
 
+	void HAM_VehicleBoardSyncShownPack(string pack)
+	{
+		Rpc(HAM_RpcVehicleBoardShownPack, pack);
+	}
+
 	void HAM_VehicleBoardAskFlush()
 	{
 		if (Replication.IsServer())
@@ -39,6 +44,17 @@ modded class SCR_PlayerController
 		}
 
 		Rpc(HAM_VehicleBoardSetShownServer, prefab, shown);
+	}
+
+	void HAM_VehicleBoardAskSetShownPack(string pack)
+	{
+		if (Replication.IsServer())
+		{
+			HAM_VehicleBoardSetShownPackServer(pack);
+			return;
+		}
+
+		Rpc(HAM_VehicleBoardSetShownPackServer, pack);
 	}
 
 	void HAM_VehicleBoardAskApplyParams(string prefab, int cost, int rank, float cargo)
@@ -107,6 +123,12 @@ modded class SCR_PlayerController
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void HAM_RpcVehicleBoardShownPack(string pack)
+	{
+		HAM_VehicleBoardStore.ApplyShownPack(pack);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
 	protected void HAM_RpcVehicleBoardParams(string costs, string ranks, string cargos)
 	{
 		HAM_VehicleBoardStore.ApplyParamsPack(costs, ranks, cargos);
@@ -119,6 +141,15 @@ modded class SCR_PlayerController
 			return;
 
 		HAM_VehicleBoardStore.SetShown(prefab, shown);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void HAM_VehicleBoardSetShownPackServer(string pack)
+	{
+		if (!HAM_ArsenalBoardStore.IsStaff(GetPlayerId()))
+			return;
+
+		HAM_VehicleBoardStore.SetShownPack(pack);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]

@@ -28,22 +28,26 @@ modded class SCR_GadgetManagerComponent
 			return null;
 
 		int nulls = 0;
-		for (int i = gadgets.Count() - 1; i >= 0; i--)
+		SCR_GadgetComponent first = null;
+		foreach (SCR_GadgetComponent gadget : gadgets)
 		{
-			if (gadgets[i])
+			if (!gadget)
+			{
+				nulls = nulls + 1;
 				continue;
+			}
 
-			nulls = nulls + 1;
-			gadgets.Remove(i);
+			if (!first)
+				first = gadget;
 		}
 
 		if (nulls > 0)
 			HAM_LogNullGadgets(type, nulls);
 
-		if (gadgets.IsEmpty())
+		if (!first)
 			return null;
 
-		return gadgets[0].GetOwner();
+		return first.GetOwner();
 	}
 
 	protected void HAM_LogNullGadgets(EGadgetType type, int nulls)

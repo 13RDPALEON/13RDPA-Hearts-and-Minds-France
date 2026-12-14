@@ -1,5 +1,7 @@
 modded class SCR_CharacterControllerComponent : CharacterControllerComponent
 {
+	protected HAM_Para_FreeFallComponent m_GMSFreeFall;
+
     override void OnConsciousnessChanged(bool conscious)
     {
         super.OnConsciousnessChanged(conscious);
@@ -52,6 +54,12 @@ modded class SCR_CharacterControllerComponent : CharacterControllerComponent
 	{
 		HAM_ClearAiHorn(owner);
 		super.OnApplyControls(owner, timeSlice);
+
+		if (!m_GMSFreeFall && owner)
+			m_GMSFreeFall = HAM_Para_FreeFallComponent.Cast(owner.FindComponent(HAM_Para_FreeFallComponent));
+
+		if (m_GMSFreeFall)
+			m_GMSFreeFall.OnApplyControlsHook(timeSlice);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -177,6 +177,8 @@ class HAM_ArsenalBoardMenu : ChimeraMenuBase
 	{
 		super.OnMenuUpdate(tDelta);
 		HAM_MenuPad.TickCursor();
+		if (m_Handler)
+			m_Handler.TickSearchRebuild(tDelta);
 	}
 
 	override void OnMenuFocusGained()
@@ -250,7 +252,12 @@ class HAM_ArsenalBoardUI
 
 		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
 		if (player)
-			player.HAM_ArsenalBoardAskSync();
+		{
+			if (mode == HAM_EArsenalBoardMode.VEHICLE_FILTER || mode == HAM_EArsenalBoardMode.VEHICLE_PARAMS)
+				player.HAM_VehicleBoardAskSync();
+			else
+				player.HAM_ArsenalBoardAskSync();
+		}
 	}
 
 	static void Close()
@@ -295,6 +302,10 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 	protected ref array<ref SCR_ArsenalItem> m_aItems;
 	protected ref array<SCR_ECharacterRank> m_aRanks;
 	protected ref array<string> m_aCatNames;
+	protected int m_iFilteredTotal;
+	protected ref array<string> m_aFilteredKeys;
+	protected float m_fSearchRebuildDelay;
+	protected bool m_bSearchDirty;
 
 	void HAM_ArsenalBoardHandler(IEntity board, Widget root, HAM_EArsenalBoardMode mode)
 	{
@@ -314,6 +325,8 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		m_aItems = {};
 		m_aRanks = {};
 		m_aCatNames = {};
+		m_aFilteredKeys = {};
+		m_iFilteredTotal = 0;
 		m_aCatNames.Insert("Tous");
 		m_aCatNames.Insert("Armes");
 		m_aCatNames.Insert("Munitions");
@@ -509,6 +522,26 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 
 		ShowListPage();
 		RefreshCatLabel();
+		SetText("Info", "Chargement du catalogue…");
+		GetGame().GetCallqueue().CallLater(DeferredRebuild, 50, false);
+	}
+
+	void DeferredRebuild()
+	{
+		Rebuild();
+	}
+
+	void TickSearchRebuild(float tDelta)
+	{
+		if (!m_bSearchDirty)
+			return;
+
+		m_fSearchRebuildDelay = m_fSearchRebuildDelay - tDelta;
+		if (m_fSearchRebuildDelay > 0)
+			return;
+
+		m_bSearchDirty = false;
+		m_fSearchRebuildDelay = 0;
 		Rebuild();
 	}
 
@@ -603,7 +636,8 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 
 		m_sSearch = box.GetText();
 		m_iPage = 0;
-		Rebuild();
+		m_bSearchDirty = true;
+		m_fSearchRebuildDelay = 0.35;
 		return false;
 	}
 
@@ -613,11 +647,15 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		if (name.IsEmpty())
 			return false;
 
-		float now = GetGame().GetWorld().GetWorldTime();
+		int now = System.GetTickCount();
+		int gap = 80;
+		if (name != "Prev" && name != "Next" && name != "CatPrev" && name != "CatNext")
+			gap = 200;
+
 		if (now < m_fNextClick)
 			return true;
 
-		m_fNextClick = now + 350;
+		m_fNextClick = now + gap;
 
 		if (name == "Close")
 		{
@@ -634,6 +672,8 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 				m_sSearch = string.Empty;
 
 			m_iPage = 0;
+			m_bSearchDirty = false;
+			m_fSearchRebuildDelay = 0;
 			Rebuild();
 			return true;
 		}
@@ -656,8 +696,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 			{
 				m_iPage = m_iPage - 1;
 				LeaveSelectionModes();
-				PaintRows();
-				HAM_MenuPad.FocusListOrClose(m_wRoot);
+				ShowPage();
 			}
 			return true;
 		}
@@ -665,15 +704,14 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		if (name == "Next")
 		{
 			int maxPage = 0;
-			if (m_aPrefab.Count() > 0)
-				maxPage = (m_aPrefab.Count() - 1) / PageRows();
+			if (m_iFilteredTotal > 0)
+				maxPage = (m_iFilteredTotal - 1) / PageRows();
 
 			if (m_iPage < maxPage)
 			{
 				m_iPage = m_iPage + 1;
 				LeaveSelectionModes();
-				PaintRows();
-				HAM_MenuPad.FocusListOrClose(m_wRoot);
+				ShowPage();
 			}
 			return true;
 		}
@@ -764,11 +802,10 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 			if (local < 0 || local >= PageRows())
 				return true;
 
-			int index = m_iPage * PageRows() + local;
-			if (index < 0 || index >= m_aPrefab.Count())
+			if (local < 0 || local >= m_aPrefab.Count())
 				return false;
 
-			OnRowClick(index);
+			OnRowClick(local);
 			return true;
 		}
 
@@ -825,21 +862,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 
 		string prefab = m_sListPrefab;
 		bool next = m_aShown[m_iListIndex] == 0;
-		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (IsVehicleMode())
-		{
-			if (player)
-				player.HAM_VehicleBoardAskSetShown(prefab, next);
-
-			HAM_VehicleBoardStore.SetShown(prefab, next);
-		}
-		else
-		{
-			if (player)
-				player.HAM_ArsenalBoardAskSetShown(prefab, next);
-
-			HAM_ArsenalBoardStore.SetShown(prefab, next);
-		}
+		AskSetShown(prefab, next);
 
 		if (next)
 			m_aShown.Set(m_iListIndex, 1);
@@ -862,17 +885,47 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 	//------------------------------------------------------------------------------------------------
 	protected void CurrentPage(out int start, out int end)
 	{
-		int pageSize = PageRows();
-		start = m_iPage * pageSize;
-		end = start + pageSize;
-		if (start < 0)
-			start = 0;
+		start = 0;
+		end = m_aPrefab.Count();
+	}
 
-		if (end > m_aPrefab.Count())
-			end = m_aPrefab.Count();
+	protected void AskSetShown(string prefab, bool shown)
+	{
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (IsVehicleMode())
+		{
+			if (player)
+				player.HAM_VehicleBoardAskSetShown(prefab, shown);
 
-		if (start > end)
-			start = end;
+			HAM_VehicleBoardStore.SetShown(prefab, shown);
+			return;
+		}
+
+		if (player)
+			player.HAM_ArsenalBoardAskSetShown(prefab, shown);
+
+		HAM_ArsenalBoardStore.SetShown(prefab, shown);
+	}
+
+	protected void AskSetShownPack(string pack)
+	{
+		if (pack.IsEmpty())
+			return;
+
+		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
+		if (IsVehicleMode())
+		{
+			if (player)
+				player.HAM_VehicleBoardAskSetShownPack(pack);
+
+			HAM_VehicleBoardStore.SetShownPack(pack);
+			return;
+		}
+
+		if (player)
+			player.HAM_ArsenalBoardAskSetShownPack(pack);
+
+		HAM_ArsenalBoardStore.SetShownPack(pack);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -938,50 +991,41 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		int start;
 		int end;
 		CurrentPage(start, end);
+		string pack = string.Empty;
 		foreach (int index : m_aPicked)
 		{
 			if (index < start || index >= end)
 				continue;
 
-			ExcludeAt(index);
+			pack = pack + ExcludeAt(index);
 		}
+
+		AskSetShownPack(pack);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void ExcludeRange(int start, int end)
 	{
+		string pack = string.Empty;
 		for (int i = start; i < end; i++)
-			ExcludeAt(i);
+			pack = pack + ExcludeAt(i);
+
+		AskSetShownPack(pack);
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected void ExcludeAt(int index)
+	protected string ExcludeAt(int index)
 	{
 		if (index < 0 || index >= m_aPrefab.Count())
-			return;
+			return string.Empty;
 
 		string prefab = m_aPrefab[index];
-		SCR_PlayerController player = SCR_PlayerController.Cast(GetGame().GetPlayerController());
-		if (IsVehicleMode())
-		{
-			if (player)
-				player.HAM_VehicleBoardAskSetShown(prefab, false);
-
-			HAM_VehicleBoardStore.SetShown(prefab, false);
-		}
-		else
-		{
-			if (player)
-				player.HAM_ArsenalBoardAskSetShown(prefab, false);
-
-			HAM_ArsenalBoardStore.SetShown(prefab, false);
-		}
-
 		m_aShown.Set(index, 0);
 		string label = m_aLabel[index];
 		label.Replace("    Inclus", "");
 		label.Replace("    Exclus", "");
 		m_aLabel.Set(index, label + "    Exclus");
+		return prefab + ":0|";
 	}
 
 	protected void RefreshSelectAll()
@@ -1021,8 +1065,8 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		}
 		m_bDetail = true;
 		m_sDetailPrefab = prefab;
-		SCR_ArsenalItem item;
-		if (index >= 0 && index < m_aItems.Count())
+		SCR_ArsenalItem item = HAM_ArsenalIndex.ItemOf(prefab);
+		if (!item && index >= 0 && index < m_aItems.Count())
 			item = m_aItems[index];
 
 		int cost = 0;
@@ -1119,6 +1163,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 			RebuildVehicles();
 			return;
 		}
+
 		m_bSelectAll = false;
 		m_bMultiSelect = false;
 		if (m_aPicked)
@@ -1126,57 +1171,24 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 
 		RefreshSelectAll();
 		RefreshMulti();
-		m_aPrefab.Clear();
-		m_aLabel.Clear();
-		m_aShown.Clear();
-		m_aItems.Clear();
+		if (!m_aFilteredKeys)
+			m_aFilteredKeys = {};
 
-		array<SCR_ArsenalItem> raw = {};
-		// Liste UI non filtrée (pour ré-inclure les exclus).
-		CollectAllRaw(raw);
-
-		array<string> seen = {};
-		foreach (SCR_ArsenalItem item : raw)
+		HAM_ArsenalIndex.CollectFiltered(m_iCategory, m_sSearch, IsFilterMode(), m_aFilteredKeys);
+		m_iFilteredTotal = m_aFilteredKeys.Count();
+		if (m_iFilteredTotal < 1)
+			m_iPage = 0;
+		else
 		{
-			if (!item)
-				continue;
-
-			string prefab = item.GetItemResourceName();
-			int prefabLength = prefab.Length();
-			if (prefabLength > 0)
-				prefab = prefab.Substring(0, prefabLength);
-
-			string key = PrefabKey(prefab);
-			// Un nom vide n'identifie pas l'objet : le jeter viderait le tableau.
-			if (!key.IsEmpty())
-			{
-				if (seen.Contains(key))
-					continue;
-
-				seen.Insert(key);
-			}
-
-			AddListedPrefab(prefab, item);
+			int maxPage = (m_iFilteredTotal - 1) / PageRows();
+			if (m_iPage > maxPage)
+				m_iPage = maxPage;
 		}
 
-		array<string> catalogPrefabs = {};
-		HAM_ArsenalCatalog.CollectPrefabs(catalogPrefabs);
-		foreach (string catalogPrefab : catalogPrefabs)
-		{
-			string key = PrefabKey(catalogPrefab);
-			if (!key.IsEmpty())
-			{
-				if (seen.Contains(key))
-					continue;
+		ShowPage();
 
-				seen.Insert(key);
-			}
-
-			AddListedPrefab(catalogPrefab, null);
-		}
-
-		string info = "Objets : " + m_aPrefab.Count().ToString();
-		if (m_aPrefab.IsEmpty())
+		string info = "Objets : " + m_iFilteredTotal.ToString();
+		if (m_aFilteredKeys.IsEmpty())
 		{
 			if (!SCR_EntityCatalogManagerComponent.GetInstance())
 				info = info + " — gestionnaire absent";
@@ -1188,160 +1200,78 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 			SetText("Info", "Vert = inclus. Rouge = exclus. " + info);
 		else
 			SetText("Info", "Choisir un item. * = override. " + info);
+	}
+
+	protected void ShowPage()
+	{
+		m_aPrefab.Clear();
+		m_aLabel.Clear();
+		m_aShown.Clear();
+		m_aItems.Clear();
+		if (!m_aFilteredKeys)
+			m_aFilteredKeys = {};
+
+		int start = m_iPage * PageRows();
+		int end = start + PageRows();
+		if (end > m_aFilteredKeys.Count())
+			end = m_aFilteredKeys.Count();
+
+		if (start < 0)
+			start = 0;
+
+		if (start > end)
+			start = end;
+
+		for (int i = start; i < end; i++)
+		{
+			string prefab = m_aFilteredKeys[i];
+			bool shown;
+			bool starred;
+			if (IsVehicleMode())
+			{
+				shown = HAM_VehicleBoardStore.IsShown(prefab);
+				starred = HAM_VehicleBoardStore.HasCostOverride(prefab) || HAM_VehicleBoardStore.HasRankOverride(prefab) || HAM_VehicleBoardStore.HasCapacityOverride(prefab);
+			}
+			else
+			{
+				shown = HAM_ArsenalBoardStore.IsShown(prefab);
+				starred = HAM_ArsenalBoardStore.HasCostOverride(prefab) || HAM_ArsenalBoardStore.HasRankOverride(prefab) || HAM_ArsenalBoardStore.HasBagOverride(prefab);
+			}
+
+			AddPageRow(prefab, shown, starred);
+		}
 
 		PaintRows();
 		if (!m_bDetail)
+		{
+			if (m_aPrefab.Find(m_sListPrefab) < 0)
+				m_sListPrefab = string.Empty;
+
 			ShowListPreview();
+		}
 	}
 
-	protected string PrefabKey(string prefab)
+	protected void AddPageRow(string prefab, bool shown, bool starred)
 	{
-		int brace = prefab.IndexOf("}");
-		if (brace >= 0 && brace + 1 < prefab.Length())
-			return prefab.Substring(brace + 1, prefab.Length() - brace - 1);
-
-		return prefab;
-	}
-
-	protected void AddListedPrefab(string prefab, SCR_ArsenalItem item)
-	{
-		if (item)
-		{
-			if (HAM_ArsenalBoardStore.IsVehicleItem(item))
-				return;
-		}
-		else if (HAM_ArsenalBoardStore.IsVehiclePart(prefab))
-		{
-			return;
-		}
-
-		string label = DisplayName(prefab);
-		if (!SearchHit(label))
-			return;
-
-		int category = 6;
-		if (item)
-			category = CategoryOf(item);
-		else
-			category = HAM_ArsenalCatalog.CategoryOfPrefab(prefab) + 1;
-
-		if (m_iCategory > 0 && category != m_iCategory)
-			return;
-
-		bool shown = HAM_ArsenalBoardStore.IsShown(prefab);
-		if (m_eMode != HAM_EArsenalBoardMode.FILTER && !shown)
-			return;
-
-		if (m_eMode == HAM_EArsenalBoardMode.FILTER)
+		string label = ListLabel(prefab);
+		if (IsFilterMode())
 		{
 			if (shown)
 				label = label + "    Inclus";
 			else
 				label = label + "    Exclus";
 		}
-		else
+		else if (starred)
 		{
-			if (HAM_ArsenalBoardStore.HasCostOverride(prefab) || HAM_ArsenalBoardStore.HasRankOverride(prefab) || HAM_ArsenalBoardStore.HasBagOverride(prefab))
-				label = label + "    *";
+			label = label + "    *";
 		}
 
 		m_aPrefab.Insert(prefab);
 		m_aLabel.Insert(label);
-		if (item)
-			m_aItems.Insert(item);
-
 		if (shown)
 			m_aShown.Insert(1);
 		else
 			m_aShown.Insert(0);
-	}
-
-	protected void FillFromPrefabs()
-	{
-		array<string> prefabs = {};
-		HAM_ArsenalCatalog.CollectPrefabs(prefabs);
-		foreach (string prefab : prefabs)
-			AddListedPrefab(prefab, null);
-	}
-
-	protected void CollectAllRaw(out array<SCR_ArsenalItem> items)
-	{
-		items.Clear();
-		HAM_ArsenalBoardStore.SetFilterPaused(true);
-
-		SCR_EntityCatalogManagerComponent catalog = SCR_EntityCatalogManagerComponent.GetInstance();
-		if (catalog)
-			catalog.GetAllArsenalItems(items);
-
-		if (items.IsEmpty())
-			CollectFromFactions(items);
-
-		HAM_ArsenalBoardStore.SetFilterPaused(false);
-	}
-
-	protected void CollectFromFactions(out array<SCR_ArsenalItem> items)
-	{
-		FactionManager manager = GetGame().GetFactionManager();
-		if (!manager)
-			return;
-
-		array<Faction> factions = {};
-		manager.GetFactionsList(factions);
-		foreach (Faction faction : factions)
-		{
-			SCR_Faction scr = SCR_Faction.Cast(faction);
-			if (!scr)
-				continue;
-
-			SCR_EntityCatalog itemCatalog = scr.GetFactionEntityCatalogOfType(EEntityCatalogType.ITEM, false);
-			if (itemCatalog)
-				AppendCatalogItems(itemCatalog, items);
-		}
-	}
-
-	protected void AppendCatalogItems(notnull SCR_EntityCatalog itemCatalog, notnull array<SCR_ArsenalItem> items)
-	{
-		array<SCR_EntityCatalogEntry> entries = {};
-		array<SCR_BaseEntityCatalogData> dataList = {};
-		itemCatalog.GetEntityListWithData(SCR_ArsenalItem, entries, dataList);
-		foreach (SCR_BaseEntityCatalogData data : dataList)
-		{
-			SCR_ArsenalItem item = SCR_ArsenalItem.Cast(data);
-			if (!item)
-				continue;
-
-			string prefab = item.GetItemResourceName();
-			int prefabLength = prefab.Length();
-			if (prefabLength > 0)
-				prefab = prefab.Substring(0, prefabLength);
-
-			if (prefab.IsEmpty())
-			{
-				items.Insert(item);
-				continue;
-			}
-
-			bool exists = false;
-			foreach (SCR_ArsenalItem known : items)
-			{
-				if (!known)
-					continue;
-
-				string knownPrefab = known.GetItemResourceName();
-				int knownLength = knownPrefab.Length();
-				if (knownLength > 0)
-					knownPrefab = knownPrefab.Substring(0, knownLength);
-
-				if (knownPrefab == prefab)
-				{
-					exists = true;
-					break;
-				}
-			}
-
-			if (!exists)
-				items.Insert(item);
-		}
 	}
 
 	protected int PageRows()
@@ -1358,7 +1288,7 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 	protected void PaintRows()
 	{
 		int pageSize = PageRows();
-		int start = m_iPage * pageSize;
+		int start = 0;
 		for (int i = 0; i < PAGE_SIZE; i++)
 		{
 			int index = start + i;
@@ -1591,16 +1521,22 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		SetText("RankValue", typename.EnumToString(SCR_ECharacterRank, rank));
 	}
 
-	protected bool SearchHit(string label)
+	protected bool SearchHit(string label, string prefab)
 	{
 		if (m_sSearch.IsEmpty())
 			return true;
 
-		string low = label;
-		low.ToLower();
 		string query = m_sSearch;
 		query.ToLower();
-		return low.Contains(query);
+
+		string low = label;
+		low.ToLower();
+		if (low.Contains(query))
+			return true;
+
+		string path = prefab;
+		path.ToLower();
+		return path.Contains(query);
 	}
 
 	protected void ShiftCategory(int step)
@@ -1633,6 +1569,14 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 		return HAM_ArsenalCatalog.CategoryOfPrefab(item.GetItemResourceName()) + 1;
 	}
 
+	protected string ListLabel(string prefab)
+	{
+		if (IsVehicleMode())
+			return HAM_VehicleCatalog.Label(prefab);
+
+		return HAM_ArsenalCatalog.ItemLabelQuick(prefab);
+	}
+
 	protected string DisplayName(string prefab)
 	{
 		if (IsVehicleMode())
@@ -1660,49 +1604,24 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 
 		RefreshSelectAll();
 		RefreshMulti();
-		m_aPrefab.Clear();
-		m_aLabel.Clear();
-		m_aShown.Clear();
-		m_aItems.Clear();
+		if (!m_aFilteredKeys)
+			m_aFilteredKeys = {};
 
-		array<string> prefabs = {};
-		HAM_VehicleCatalog.Collect(prefabs);
-		foreach (string prefab : prefabs)
+		HAM_VehicleIndex.CollectFiltered(m_iCategory, m_sSearch, IsFilterMode(), m_aFilteredKeys);
+		m_iFilteredTotal = m_aFilteredKeys.Count();
+		if (m_iFilteredTotal < 1)
+			m_iPage = 0;
+		else
 		{
-			string label = DisplayName(prefab);
-			if (!SearchHit(label))
-				continue;
-
-			int category = HAM_VehicleCatalog.Category(prefab);
-			if (m_iCategory > 0 && category != m_iCategory)
-				continue;
-
-			bool shown = HAM_VehicleBoardStore.IsShown(prefab);
-			if (!IsFilterMode() && !shown)
-				continue;
-
-			if (IsFilterMode())
-			{
-				if (shown)
-					label = label + "    Inclus";
-				else
-					label = label + "    Exclus";
-			}
-			else if (HAM_VehicleBoardStore.HasCostOverride(prefab) || HAM_VehicleBoardStore.HasRankOverride(prefab) || HAM_VehicleBoardStore.HasCapacityOverride(prefab))
-			{
-				label = label + "    *";
-			}
-
-			m_aPrefab.Insert(prefab);
-			m_aLabel.Insert(label);
-			if (shown)
-				m_aShown.Insert(1);
-			else
-				m_aShown.Insert(0);
+			int maxPage = (m_iFilteredTotal - 1) / PageRows();
+			if (m_iPage > maxPage)
+				m_iPage = maxPage;
 		}
 
-		string info = "Véhicules : " + m_aPrefab.Count().ToString();
-		if (m_aPrefab.IsEmpty())
+		ShowPage();
+
+		string info = "Véhicules : " + m_iFilteredTotal.ToString();
+		if (m_aFilteredKeys.IsEmpty())
 		{
 			if (!SCR_EntityCatalogManagerComponent.GetInstance())
 				info = info + " — gestionnaire absent";
@@ -1714,15 +1633,6 @@ class HAM_ArsenalBoardHandler : ScriptedWidgetEventHandler
 			SetText("Info", "Vert = inclus. Rouge = exclus. " + info);
 		else
 			SetText("Info", "Choisir un véhicule. * = override. " + info);
-
-		PaintRows();
-		if (!m_bDetail)
-		{
-			if (m_aPrefab.Find(m_sListPrefab) < 0)
-				m_sListPrefab = string.Empty;
-
-			ShowListPreview();
-		}
 	}
 
 	protected void OpenVehicleDetail(string prefab)

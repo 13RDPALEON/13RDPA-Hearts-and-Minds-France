@@ -3,6 +3,62 @@
 // et de tous les mods (filtrés par le tri), tenue enregistrable sans restriction.
 //------------------------------------------------------------------------------------------------
 
+//! Hors de la classe moddée : Enforce ne fusionne pas les méthodes protégées entre fichiers.
+class HAM_BaconTemplates
+{
+	//! LoadArsenalLoadoutTemplates recrée la map : on la remplit toujours, même après un init Bacon à 0.
+	static void Ensure()
+	{
+		if (!Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates)
+			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates = new map<string, ResourceName>();
+
+		ResourceName rifleman = "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et";
+		Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set("FR", rifleman);
+
+		SCR_LoadoutManager loadouts = GetGame().GetLoadoutManager();
+		if (!loadouts)
+			return;
+
+		array<ref SCR_BasePlayerLoadout> entries = loadouts.GetPlayerLoadouts();
+		if (!entries)
+			return;
+
+		foreach (SCR_BasePlayerLoadout entry : entries)
+		{
+			SCR_PlayerArsenalLoadout arsenalTemplate = SCR_PlayerArsenalLoadout.Cast(entry);
+			if (arsenalTemplate)
+			{
+				string arsenalKey = arsenalTemplate.GetFactionKey();
+				ResourceName arsenalPrefab = arsenalTemplate.GetDefaultLoadoutResource();
+				if (!arsenalKey.IsEmpty() && !arsenalPrefab.IsEmpty())
+					Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set(arsenalKey, arsenalPrefab);
+
+				continue;
+			}
+
+			SCR_FactionPlayerLoadout factionLoadout = SCR_FactionPlayerLoadout.Cast(entry);
+			if (!factionLoadout)
+				continue;
+
+			string key = factionLoadout.GetFactionKey();
+			if (key.IsEmpty())
+				continue;
+
+			ResourceName prefab = factionLoadout.GetDefaultLoadoutResource();
+			if (prefab.IsEmpty())
+				continue;
+
+			ResourceName existing;
+			if (Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Find(key, existing) && existing)
+				continue;
+
+			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set(key, prefab);
+		}
+
+		Print(string.Format("[HAM] Bacon templates : %1", Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Count()), LogLevel.NORMAL);
+	}
+}
+
 modded class SCR_ArsenalManagerComponent
 {
 	//! Les pochettes et camos AMF ne sont pas tous dans le catalogue FR. Bacon refusait alors l'enregistrement.
@@ -16,38 +72,9 @@ modded class SCR_ArsenalManagerComponent
 		super.EOnInit(owner);
 
 		if (Replication.IsServer())
-			GetGame().GetCallqueue().CallLater(HAM_EnsureBaconTemplate, 800, false);
-	}
-
-	//! Le gestionnaire de tenues n'a qu'un SCR_FactionPlayerLoadout. Bacon n'accepte qu'un SCR_PlayerArsenalLoadout, donc son cache de personnage est vide.
-	protected void HAM_EnsureBaconTemplate()
-	{
-		if (!Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates)
-			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates = new map<string, ResourceName>();
-
-		ResourceName rifleman = "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et";
-		Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set("FR", rifleman);
-
-		SCR_LoadoutManager loadouts = GetGame().GetLoadoutManager();
-		if (!loadouts)
-			return;
-
-		array<ref SCR_BasePlayerLoadout> entries = loadouts.GetPlayerLoadouts();
-		foreach (SCR_BasePlayerLoadout entry : entries)
 		{
-			SCR_FactionPlayerLoadout factionLoadout = SCR_FactionPlayerLoadout.Cast(entry);
-			if (!factionLoadout)
-				continue;
-
-			string key = factionLoadout.GetFactionKey();
-			if (key.IsEmpty() || key == "FR")
-				continue;
-
-			ResourceName prefab = factionLoadout.GetDefaultLoadoutResource();
-			if (prefab.IsEmpty())
-				continue;
-
-			Bacon_GunBuilderUI_Helpers.m_ArsenalTemplates.Set(key, prefab);
+			GetGame().GetCallqueue().CallLater(HAM_BaconTemplates.Ensure, 800, false);
+			GetGame().GetCallqueue().CallLater(HAM_BaconTemplates.Ensure, 2500, false);
 		}
 	}
 }
@@ -144,7 +171,7 @@ modded class SCR_ArsenalComponent
 	//------------------------------------------------------------------------------------------------
 	protected void HAM_RefreshArsenalDelayed()
 	{
-		if (!GetOwner())
+		if (!GetOwner() || !HAM_IsPlacedArsenal())
 			return;
 
 		RefreshArsenal(false);
@@ -169,6 +196,9 @@ modded class SCR_ArsenalComponent
 	{
 		IEntity owner = GetOwner();
 		if (!owner)
+			return false;
+
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(owner.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
 			return false;
 
 		bool seenVehicle = false;
@@ -332,9 +362,18 @@ modded class SCR_InventoryOpenedStorageArsenalUI
 		if (!owner)
 			return;
 
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(m_Storage))
+		{
+			super.GetAllItems(pItemsInStorage, m_Storage);
+			return;
+		}
+
 		SCR_ArsenalComponent arsenal = SCR_ArsenalComponent.Cast(owner.FindComponent(SCR_ArsenalComponent));
 		if (!arsenal)
+		{
+			super.GetAllItems(pItemsInStorage, m_Storage);
 			return;
+		}
 
 		ChimeraWorld world = ChimeraWorld.CastFrom(GetGame().GetWorld());
 		if (!world)

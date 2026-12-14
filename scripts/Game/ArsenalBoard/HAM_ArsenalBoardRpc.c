@@ -14,6 +14,11 @@ modded class SCR_PlayerController
 		Rpc(HAM_RpcArsenalBoardShown, prefab, shown);
 	}
 
+	void HAM_ArsenalBoardSyncShownPack(string pack)
+	{
+		Rpc(HAM_RpcArsenalBoardShownPack, pack);
+	}
+
 	void HAM_ArsenalBoardAskFlush()
 	{
 		if (Replication.IsServer())
@@ -39,6 +44,17 @@ modded class SCR_PlayerController
 		}
 
 		Rpc(HAM_ArsenalBoardSetShownServer, prefab, shown);
+	}
+
+	void HAM_ArsenalBoardAskSetShownPack(string pack)
+	{
+		if (Replication.IsServer())
+		{
+			HAM_ArsenalBoardSetShownPackServer(pack);
+			return;
+		}
+
+		Rpc(HAM_ArsenalBoardSetShownPackServer, pack);
 	}
 
 	void HAM_ArsenalBoardAskApplyParams(string prefab, int cost, int rank, float bag, bool setBag)
@@ -86,6 +102,12 @@ modded class SCR_PlayerController
 		HAM_ArsenalBoardStore.ApplyShown(prefab, shown);
 	}
 
+	[RplRpc(RplChannel.Reliable, RplRcver.Owner)]
+	protected void HAM_RpcArsenalBoardShownPack(string pack)
+	{
+		HAM_ArsenalBoardStore.ApplyShownPack(pack);
+	}
+
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
 	protected void HAM_ArsenalBoardFlushServer()
 	{
@@ -108,6 +130,15 @@ modded class SCR_PlayerController
 			return;
 
 		HAM_ArsenalBoardStore.SetShown(prefab, shown);
+	}
+
+	[RplRpc(RplChannel.Reliable, RplRcver.Server)]
+	protected void HAM_ArsenalBoardSetShownPackServer(string pack)
+	{
+		if (!HAM_ArsenalBoardStore.IsStaff(GetPlayerId()))
+			return;
+
+		HAM_ArsenalBoardStore.SetShownPack(pack);
 	}
 
 	[RplRpc(RplChannel.Reliable, RplRcver.Server)]

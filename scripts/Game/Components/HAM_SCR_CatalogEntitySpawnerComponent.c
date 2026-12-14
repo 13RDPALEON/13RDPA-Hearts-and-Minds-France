@@ -13,11 +13,38 @@
 // - « Supprimer le rang minimum » retire le grade vanilla, mais un grade réglé au tableau reste exigé ;
 // - aucun délai entre deux demandes ; plafonds d'IA et de recrues : HAM_NoLimits.c.
 // ====================================================================================
+
+//! Resource.Load une fois par prefab. Le tri véhicules ne relit plus tout le disque à chaque case.
+class HAM_PrefabCache
+{
+	protected static ref map<string, bool> s_mValid;
+
+	static bool Valid(ResourceName prefab)
+	{
+		if (!prefab)
+			return false;
+
+		if (!s_mValid)
+			s_mValid = new map<string, bool>();
+
+		string key = prefab;
+		bool known;
+		if (s_mValid.Find(key, known))
+			return known;
+
+		Resource loaded = Resource.Load(prefab);
+		known = loaded && loaded.IsValid();
+		s_mValid.Set(key, known);
+		return known;
+	}
+}
+
 modded class SCR_CatalogEntitySpawnerComponent
 {
     protected static const ResourceName HAM_GROUPS_CATALOG = "{B7E4C19A2D80F400}Configs/EntityCatalog/HAM/HAM_Groups.conf";
     protected static ref SCR_EntityCatalog s_HAMGroupsCatalog;
     protected static bool s_bHAMGroupsLoadFailed;
+    protected static bool s_bHAMQuietCatalog;
 
     override bool RankCheck(notnull SCR_EntityCatalogEntry entityEntry, notnull IEntity user)
     {
@@ -276,10 +303,13 @@ modded class SCR_CatalogEntitySpawnerComponent
         else if (GetOwner() && GetOwner().GetPrefabData())
             ownerName = HAM_Util.PrefabFileName(GetOwner().GetPrefabData().GetPrefabName());
 
-        if (HAM_IsVehicleList())
-            HAM_Util.Info(string.Format("Garage %1 : %2 véhicules toutes factions, une action « Véhicules disponibles »", ownerName, m_aAssetList.Count()));
-        else
-            HAM_Util.Info(string.Format("Caserne %1 : %2 groupes FR, faction=%3", ownerName, m_aAssetList.Count(), GetFaction() != null));
+        if (!s_bHAMQuietCatalog)
+        {
+            if (HAM_IsVehicleList())
+                HAM_Util.Info(string.Format("Garage %1 : %2 véhicules toutes factions, une action « Véhicules disponibles »", ownerName, m_aAssetList.Count()));
+            else
+                HAM_Util.Info(string.Format("Caserne %1 : %2 groupes FR, faction=%3", ownerName, m_aAssetList.Count(), GetFaction() != null));
+        }
     }
 
     //------------------------------------------------------------------------------------------------
@@ -500,9 +530,9 @@ modded class SCR_CatalogEntitySpawnerComponent
             if (entry)
                 prefab = entry.GetPrefab();
 
-            Resource loaded;
+            bool loaded = false;
             if (!prefab.IsEmpty())
-                loaded = Resource.Load(prefab);
+                loaded = HAM_PrefabCache.Valid(prefab);
 
             if (!prefab.IsEmpty())
             {
@@ -511,7 +541,7 @@ modded class SCR_CatalogEntitySpawnerComponent
                     prefab = prefab.Substring(brace + 1, prefab.Length() - brace - 1);
             }
 
-            bool drop = !entry || seen.Contains(prefab) || !loaded || !loaded.IsValid();
+            bool drop = !entry || seen.Contains(prefab) || !loaded;
             if (!drop && hideVehicles && HAM_VehicleBoardStore.IsHidden(prefab))
                 drop = true;
 
@@ -530,7 +560,9 @@ modded class SCR_CatalogEntitySpawnerComponent
     //! Reconstruit la liste après un changement du tri véhicules.
     void HAM_RefreshCatalog()
     {
+        s_bHAMQuietCatalog = true;
         SetCurrentFactionCatalog();
+        s_bHAMQuietCatalog = false;
     }
 
     //------------------------------------------------------------------------------------------------

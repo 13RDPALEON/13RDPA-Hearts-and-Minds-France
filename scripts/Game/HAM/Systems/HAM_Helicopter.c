@@ -2,16 +2,28 @@
 // Patrouille aérienne d'une zone ennemie du front.
 // Quatre points REAPER autour de la zone, repris quand le circuit est fini.
 // Launch ne pose rien tant que la liste d'hélicoptères est vide.
+//
+// Garde-fous crash (Mi-24 WCS + RPL) :
+// - un seul hélico patrouille à la fois sur la carte
+// - pas de respawn immédiat après AbandonCrew / liste joueurs vide
+// - cooldown par zone avant un nouveau Launch
 //------------------------------------------------------------------------------------------------
 
 class HAM_Helicopter
 {
+	protected static const float RESPAWN_COOLDOWN = 180;
+	protected static const int MAX_AIR_PATROLS = 1;
+
 	protected static ref map<string, Vehicle> s_mSpawned;
+	protected static ref map<string, float> s_mSpawnedAt;
+	protected static ref map<string, float> s_mBlockedUntil;
 
 	//------------------------------------------------------------------------------------------------
 	static void ResetSession()
 	{
 		s_mSpawned = null;
+		s_mSpawnedAt = null;
+		s_mBlockedUntil = null;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -24,45 +36,124 @@ class HAM_Helicopter
 		if (!s_mSpawned)
 			s_mSpawned = new map<string, Vehicle>();
 
+		if (!s_mSpawnedAt)
+			s_mSpawnedAt = new map<string, float>();
+
+		if (!s_mBlockedUntil)
+			s_mBlockedUntil = new map<string, float>();
+
+		// Liste joueurs absente / vide : ne jamais Retire ni respawn (évite double Mi-24).
+		bool havePlayers = bodies && !bodies.IsEmpty();
+		float now = HAM_Util.Now();
+		int liveCount = CountLive();
+
 		foreach (HAM_Point point : HAM_Mission.s_aPoints)
 		{
 			if (!Wants(point))
 				continue;
 
 			string name = point.m_Def.m_sName;
-			float nearest = HAM_Util.NearestDistance(bodies, point.Pos());
 			float leave = settings.DespawnOf(point.m_Def);
 			float activate = settings.ActivationOf(point.m_Def);
 			if (leave < activate)
 				leave = activate;
 
-			if (s_mSpawned.Contains(name))
+			float nearest = float.MAX;
+			if (havePlayers)
+				nearest = HAM_Util.NearestDistance(bodies, point.Pos());
+
+			Vehicle live;
+			bool tracked = s_mSpawned.Find(name, live);
+			bool gone = !tracked || !live || HAM_Util.IsDead(live);
+
+			if (tracked && !gone)
 			{
-				Vehicle live = s_mSpawned.Get(name);
-				bool gone = !live || HAM_Util.IsDead(live);
-				if (!gone && nearest <= leave)
+				if (!havePlayers || nearest <= leave)
 					continue;
 
-				// Détruit ou supprimé : pas d'autre hélico tant que la zone reste active.
-				if (gone)
-				{
-					if (nearest > leave)
-						s_mSpawned.Remove(name);
+				Retire(live);
+				Forget(name, now);
+				continue;
+			}
 
+			if (tracked && gone)
+			{
+				// Slot réservé tant que la zone est chaude : pas de 2e Mi-24 pendant le cleanup RPL.
+				if (!havePlayers || nearest <= leave)
+				{
+					Block(name, now + RESPAWN_COOLDOWN);
 					continue;
 				}
 
-				Retire(live);
-				s_mSpawned.Remove(name);
+				Forget(name, now);
 			}
+
+			if (!havePlayers)
+				continue;
 
 			if (nearest > activate)
 				continue;
 
+			float blockedUntil;
+			if (s_mBlockedUntil.Find(name, blockedUntil) && now < blockedUntil)
+				continue;
+
+			float lastSpawn;
+			if (s_mSpawnedAt.Find(name, lastSpawn) && now - lastSpawn < RESPAWN_COOLDOWN)
+				continue;
+
+			if (liveCount >= MAX_AIR_PATROLS)
+				continue;
+
+			if (HAM_Garrison.HasPendingAirCrew())
+				continue;
+
 			Vehicle helicopter = Launch(point, settings);
-			if (helicopter)
-				s_mSpawned.Set(name, helicopter);
+			if (!helicopter)
+				continue;
+
+			s_mSpawned.Set(name, helicopter);
+			s_mSpawnedAt.Set(name, now);
+			liveCount = liveCount + 1;
 		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static int CountLive()
+	{
+		if (!s_mSpawned)
+			return 0;
+
+		int count = 0;
+		foreach (string name, Vehicle heli : s_mSpawned)
+		{
+			if (heli && !HAM_Util.IsDead(heli))
+				count = count + 1;
+		}
+
+		return count;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Block(string name, float until)
+	{
+		if (name.IsEmpty())
+			return;
+
+		float previous;
+		if (s_mBlockedUntil.Find(name, previous) && previous > until)
+			return;
+
+		s_mBlockedUntil.Set(name, until);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void Forget(string name, float now)
+	{
+		if (s_mSpawned)
+			s_mSpawned.Remove(name);
+
+		Block(name, now + RESPAWN_COOLDOWN);
 	}
 
 	//------------------------------------------------------------------------------------------------

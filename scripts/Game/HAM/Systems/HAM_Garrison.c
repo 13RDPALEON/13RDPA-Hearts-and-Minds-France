@@ -82,6 +82,8 @@ class HAM_Garrison
 	static const float CQB_LARGE_SPACE = 40;
 	//! Délai pour monter dans un véhicule ennemi avant d'abandonner l'équipage.
 	static const float CREW_BOARD_SECONDS = 45;
+	//! Mi-24 WCS : l'embarquement REAPER est lent ; 45 s coupait l'appareil puis un 2e spawn crashait le RPL.
+	static const float AIR_CREW_BOARD_SECONDS = 120;
 	//! Rayon de recherche des bâtiments CQB autour d'un point, comme autour d'une base du Conflit.
 	static const float ZONE_CQB_RADIUS = 220;
 	static const float ZONE_PATROL_RADIUS = 250;
@@ -204,7 +206,7 @@ class HAM_Garrison
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Efface les groupes US que H&M ne suit pas. Les garnisons déjà inscrites restent.
+	//! Efface les groupes / orphelins MEI que H&M ne suit pas. Les garnisons déjà inscrites restent.
 	static int PurgeUntrackedEnemies()
 	{
 		if (!Replication.IsServer())
@@ -216,18 +218,42 @@ class HAM_Garrison
 
 		array<AIAgent> agents = {};
 		aiWorld.GetAIAgents(agents);
-		array<SCR_AIGroup> drop = {};
+		array<SCR_AIGroup> dropGroups = {};
+		array<IEntity> dropBodies = {};
 		foreach (AIAgent agent : agents)
 		{
-			SCR_AIGroup group = SCR_AIGroup.Cast(agent);
-			if (!group || TrackedGroup(group) || PlayerGroup(group) || !EnemyGroup(group))
+			if (!agent)
 				continue;
 
-			drop.Insert(group);
+			SCR_AIGroup asGroup = SCR_AIGroup.Cast(agent);
+			if (asGroup)
+			{
+				if (TrackedGroup(asGroup) || PlayerGroup(asGroup) || !EnemyGroup(asGroup))
+					continue;
+
+				if (dropGroups.Find(asGroup) < 0)
+					dropGroups.Insert(asGroup);
+				continue;
+			}
+
+			// Soldat orphelin (persistance / groupe déjà détruit) : pas un SCR_AIGroup.
+			IEntity body = agent.GetControlledEntity();
+			if (!body || HAM_Util.PlayerIdOf(body) > 0 || HAM_Util.IsDead(body))
+				continue;
+
+			if (HAM_Util.FactionKey(body) != HAM_Units.ENEMY_FACTION)
+				continue;
+
+			SCR_AIGroup parent = SCR_AIGroup.Cast(agent.GetParentGroup());
+			if (parent && (TrackedGroup(parent) || PlayerGroup(parent)))
+				continue;
+
+			if (dropBodies.Find(body) < 0)
+				dropBodies.Insert(body);
 		}
 
 		int removed = 0;
-		foreach (SCR_AIGroup group : drop)
+		foreach (SCR_AIGroup group : dropGroups)
 		{
 			if (!group)
 				continue;
@@ -236,6 +262,15 @@ class HAM_Garrison
 			group.GetAgents(members);
 			removed += members.Count();
 			HAM_Util.DeleteGroup(group);
+		}
+
+		foreach (IEntity body : dropBodies)
+		{
+			if (!body)
+				continue;
+
+			HAM_Util.Delete(body);
+			removed++;
 		}
 
 		if (removed > 0)
@@ -406,6 +441,7 @@ class HAM_Garrison
 		{
 			s_fNextGhost = HAM_Util.Now() + 20;
 			PurgeEmptyGroups();
+			PurgeUntrackedEnemies();
 		}
 
 		s_iActivePatrols = 0;
@@ -2832,11 +2868,27 @@ class HAM_Garrison
 				continue;
 			}
 
-			if (HAM_Util.Now() - pending.m_fSince > CREW_BOARD_SECONDS)
+			float boardLimit = CREW_BOARD_SECONDS;
+			if (pending.m_bAir)
+				boardLimit = AIR_CREW_BOARD_SECONDS;
+
+			if (HAM_Util.Now() - pending.m_fSince > boardLimit)
 			{
 				bool keepVehicle = false;
-				if (!pending.m_bEnemy && !pending.m_aInto)
+				if (pending.m_bAir)
+				{
+					// Ne pas Delete le Mi-24 : un respawn immédiat sur 12 clients a crashé le serveur (AV RPL).
+					keepVehicle = true;
+					SCR_BaseCompartmentManagerComponent airSeats = SCR_BaseCompartmentManagerComponent.Cast(pending.m_Vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
+					if (airSeats && CrewSeated(airSeats) && pending.m_Crew)
+						FinishCrew(pending, true);
+					else
+						HAM_Util.Info("Patrouille hélicoptère : embarquement trop long, appareil conservé sans équipage");
+				}
+				else if (!pending.m_bEnemy && !pending.m_aInto)
+				{
 					keepVehicle = ReleaseUnseatedCivilians(pending);
+				}
 
 				if (!keepVehicle)
 					AbandonCrew(pending);
@@ -3228,6 +3280,25 @@ class HAM_Garrison
 	}
 
 	//------------------------------------------------------------------------------------------------
+	//! True si un Mi-24 / hélico d'air est encore en file d'embarquement.
+	static bool HasPendingAirCrew()
+	{
+		if (!s_aPendingCrews)
+			return false;
+
+		foreach (HAM_PendingCrew pending : s_aPendingCrews)
+		{
+			if (!pending || !pending.m_bAir)
+				continue;
+
+			if (pending.m_Vehicle && !HAM_Util.IsDead(pending.m_Vehicle))
+				return true;
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
 	protected static void AbandonCrew(HAM_PendingCrew pending)
 	{
 		if (!pending)
@@ -3240,6 +3311,10 @@ class HAM_Garrison
 			HAM_Util.DeleteGroup(pending.m_CrewExtra);
 
 		if (!pending.m_Vehicle || HAM_Util.IsDead(pending.m_Vehicle) || HasPlayerOccupant(pending.m_Vehicle))
+			return;
+
+		// Hélico aérien : ne pas Delete ici (double spawn + flood RPL WCS).
+		if (pending.m_bAir)
 			return;
 
 		HAM_Util.Delete(pending.m_Vehicle);

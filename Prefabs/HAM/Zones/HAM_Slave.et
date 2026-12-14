@@ -1,10 +1,13 @@
-GenericEntity : "{1A8791C2BC2B8B75}Prefabs/Structures/Military/Flags/FlagPole_01/FlagPole_01_empty.et" {
+//! Marqueur de zone esclave : invisible en jeu (plus de mât FlagPole sur la route).
+GenericEntity {
  ID "50C6D20663830070"
  components {
-  SCR_DestructionMultiPhaseComponent "{51BACBF3C4A56479}" {
-   Enabled 0
-  }
   HAM_ZoneComponent "{15562CE68BFD98C5}" {
+  }
+  RplComponent "{28B8CDE40D97C8A1}" {
+   Enabled 1
+  }
+  Hierarchy "{28B8CDE40D97C8A2}" {
   }
  }
 }

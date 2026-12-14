@@ -600,6 +600,8 @@ modded class SCR_EntityCatalogManagerComponent
 			vehicles.HAM_DropDuplicatePaths();
 
 		HAM_VehicleBuildTri.ForgetIndex();
+		HAM_ArsenalIndex.Forget();
+		HAM_VehicleIndex.Forget();
 		HAM_PushCommonIntoPlayer();
 		HAM_PushBarracksGroupsIntoPlayer();
 		HAM_PushPlayerCharactersIntoFaction();
@@ -611,6 +613,11 @@ modded class SCR_EntityCatalogManagerComponent
 			arsenal.GunBuilderUI_ServerInit();
 
 		Print("[HAM] Fusion catalogues : " + itemCount + " objets, " + vehicleCount + " véhicules. GUID propres chargés : " + m_iHAMOwnLoaded + ". Copies chargées : " + m_iHAMCopyLoaded + ". Illisibles : " + m_iHAMCatalogFailed + ".", LogLevel.NORMAL);
+		HAM_ArsenalItemCache.Forget();
+		array<SCR_ArsenalItem> warm = {};
+		GetAllArsenalItems(warm);
+		HAM_ArsenalIndex.Ensure();
+		HAM_VehicleIndex.Ensure();
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -48,31 +48,8 @@ class HAM_StartingLoadout
 			return;
 		}
 
-		if (!HasOwnSave(playerId))
-		{
-			string loadoutName = string.Empty;
-			SCR_PlayerControllerGroupComponent groups = SCR_PlayerControllerGroupComponent.GetPlayerControllerComponent(playerId);
-			if (groups && groups.GetPlayersGroup())
-			{
-				HAM_13RDPALobbyGroupDef def = HAM_GroupAccessHelper.GetLobbyGroupDefForGroup(groups.GetPlayersGroup());
-				if (def)
-					loadoutName = def.m_sName;
-			}
-
-			if (loadoutName.IsEmpty())
-			{
-				SCR_LoadoutManager loadouts = GetGame().GetLoadoutManager();
-				if (loadouts)
-				{
-					SCR_BasePlayerLoadout selected = loadouts.GetPlayerLoadout(playerId);
-					if (selected)
-						loadoutName = selected.GetLoadoutName();
-				}
-			}
-
-			ResourceName beret = HAM_CorpsBeretComponent.ForLoadout(loadoutName, prefabName);
-			GetGame().GetCallqueue().CallLater(HAM_CorpsBeretComponent.Equip, 900, false, body, beret);
-		}
+		// Béret de groupe seulement si la tête est encore nue après le stuff (Bacon / arsenal).
+		HAM_CorpsBeretComponent.ScheduleEquipIfBare(playerId, body);
 
 		if (HasOwnSave(playerId) || IsPlayerDressed(playerId) || HadForeignLoadout(body) || AlreadyDressed(body))
 			return;
@@ -328,8 +305,8 @@ class HAM_LoadoutSlotSweep
 	{
 		Sweep();
 		m_iPasses++;
-		if (m_iPasses < 2)
-			GetGame().GetCallqueue().CallLater(SweepLater, 500, false);
+		if (m_iPasses < 4)
+			GetGame().GetCallqueue().CallLater(SweepLater, 400, false);
 	}
 
 	void Sweep()
@@ -360,6 +337,50 @@ class HAM_LoadoutSlotSweep
 
 			HAM_Remove(item.GetOwner());
 		}
+
+		// Restaure casque / béret / pochettes manquants après la naissance des défauts AMF.
+		foreach (int slotId, ResourceName want : m_mWanted)
+		{
+			if (!want || kept.Contains(slotId))
+				continue;
+
+			IEntity placed = m_Storage.Get(slotId);
+			if (placed && SCR_ResourceNameUtils.GetPrefabName(placed) == want)
+				continue;
+
+			if (placed)
+				HAM_Remove(placed);
+
+			if (!m_Manager.TrySpawnPrefabToStorage(want, m_Storage, slotId))
+				HAM_EquipClothFallback(want, m_Storage, slotId);
+		}
+	}
+
+	protected void HAM_EquipClothFallback(ResourceName prefab, BaseInventoryStorageComponent storage, int slotId)
+	{
+		if (!prefab || !storage || !m_Manager)
+			return;
+
+		SCR_InventoryStorageManagerComponent inv = SCR_InventoryStorageManagerComponent.Cast(m_Manager);
+		if (!inv)
+			return;
+
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return;
+
+		IEntity item = GetGame().SpawnEntityPrefab(resource);
+		if (!item)
+			return;
+
+		if (inv.TryInsertItemInStorage(item, storage, slotId))
+			return;
+
+		inv.EquipCloth(item);
+		if (storage.Get(slotId) == item)
+			return;
+
+		SCR_EntityHelper.DeleteEntityAndChildren(item);
 	}
 
 	protected void HAM_Remove(IEntity item)
@@ -388,20 +409,42 @@ modded class SCR_PlayerArsenalLoadout
 		// Bacon et le mannequin appellent ça pour de vrai : on applique, sans vider avant.
 		// Vider avant faisait réapparaître les poches par défaut du gilet, en plus de celles du stuff.
 		HAM_StartingLoadout.NoteForeignLoadout(owner);
-		return super.ApplyLoadoutString(owner, context);
+		bool ok = super.ApplyLoadoutString(owner, context);
+
+		// Si le reload a laissé la tête nue, on met le béret du groupe — sinon on respecte le stuff.
+		PlayerManager players = GetGame().GetPlayerManager();
+		if (ok && players && Replication.IsServer())
+		{
+			int playerId = players.GetPlayerIdFromControlledEntity(owner);
+			if (playerId > 0)
+				HAM_CorpsBeretComponent.ScheduleEquipIfBare(playerId, owner);
+		}
+
+		return ok;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	//! Les holsters AMF dérivent du stockage d'équipement : le test vanilla (type exact) les oublie.
+	//! Sans ça, casques / bérets / pochettes perso des gilets AMF ne sont pas sérialisés par Bacon.
 	override protected static bool ShouldSaveStorage(BaseInventoryStorageComponent candidate)
 	{
 		if (super.ShouldSaveStorage(candidate))
 			return true;
 
-		if (!candidate || !ARSENALLOADOUT_COMPONENTS_TO_CHECK)
+		if (!candidate)
 			return false;
 
 		typename kind = candidate.Type();
+		if (kind.IsInherited(EquipedLoadoutStorageComponent)
+			|| kind.IsInherited(ClothNodeStorageComponent)
+			|| kind.IsInherited(SCR_EquipmentStorageComponent)
+			|| kind.IsInherited(SCR_UniversalInventoryStorageComponent)
+			|| kind.IsInherited(SCR_CharacterInventoryStorageComponent))
+			return true;
+
+		if (!ARSENALLOADOUT_COMPONENTS_TO_CHECK)
+			return false;
+
 		foreach (typename toCheck : ARSENALLOADOUT_COMPONENTS_TO_CHECK)
 		{
 			if (kind.IsInherited(toCheck))
@@ -436,8 +479,14 @@ modded class SCR_PlayerArsenalLoadout
 
 				if (!manager.TrySpawnPrefabToStorage(prefab, parentStorage, slotId))
 				{
-					HAM_DiscardStorages(context);
-					return true;
+					// Casques / bérets / gilets AMF : le spawn slot échoue souvent.
+					// EquipCloth / insert évite de laisser la tête nue après un reload Bacon.
+					if (!HAM_SpawnClothToSlot(manager, prefab, parentStorage, slotId))
+					{
+						Print(string.Format("[HAM] Loadout : impossible de poser %1 sur le slot %2", prefab, slotId), LogLevel.WARNING);
+						HAM_DiscardStorages(context);
+						return true;
+					}
 				}
 
 				owner = parentStorage.Get(slotId);
@@ -472,6 +521,7 @@ modded class SCR_PlayerArsenalLoadout
 		if (owner)
 			FindStorageComponents(owner, storageCandiates);
 
+		ref set<BaseInventoryStorageComponent> used = new set<BaseInventoryStorageComponent>();
 		for (int nStorage = 0; nStorage < storageCount; nStorage++)
 		{
 			if (!context.StartObject())
@@ -481,7 +531,7 @@ modded class SCR_PlayerArsenalLoadout
 			if (!context.Read(id))
 				return false;
 
-			BaseInventoryStorageComponent storage = HAM_FindStorage(owner, storageCandiates, id);
+			BaseInventoryStorageComponent storage = HAM_FindStorage(owner, storageCandiates, id, used);
 			if (!storage)
 			{
 				if (!HAM_DiscardSlots(context))
@@ -492,6 +542,8 @@ modded class SCR_PlayerArsenalLoadout
 
 				continue;
 			}
+
+			used.Insert(storage);
 
 			map<int, IEntity> slottetItems = new map<int, IEntity>();
 			array<InventoryItemComponent> outItemsComponents = {};
@@ -559,19 +611,60 @@ modded class SCR_PlayerArsenalLoadout
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Le guid du composant change entre le prefab de base et la variante camo. On retombe sur la classe s'il n'y en a qu'une.
-	protected static BaseInventoryStorageComponent HAM_FindStorage(IEntity owner, set<BaseInventoryStorageComponent> candidates, string id)
+	//! Fallback quand TrySpawnPrefabToStorage refuse un casque / béret / gilet AMF.
+	protected static bool HAM_SpawnClothToSlot(InventoryStorageManagerComponent manager, ResourceName prefab, BaseInventoryStorageComponent parentStorage, int slotId)
+	{
+		if (!manager || !prefab || !parentStorage)
+			return false;
+
+		SCR_InventoryStorageManagerComponent inv = SCR_InventoryStorageManagerComponent.Cast(manager);
+		Resource resource = Resource.Load(prefab);
+		if (!resource || !resource.IsValid())
+			return false;
+
+		IEntity item = GetGame().SpawnEntityPrefab(resource);
+		if (!item)
+			return false;
+
+		if (manager.TryInsertItemInStorage(item, parentStorage, slotId))
+			return parentStorage.Get(slotId) == item;
+
+		if (inv)
+		{
+			inv.EquipCloth(item);
+			if (parentStorage.Get(slotId) == item)
+				return true;
+
+			IEntity worn = null;
+			SCR_CharacterInventoryStorageComponent clothStorage = SCR_CharacterInventoryStorageComponent.Cast(parentStorage);
+			if (clothStorage)
+				worn = clothStorage.GetClothFromArea(LoadoutHeadCoverArea);
+
+			if (worn && worn.GetPrefabData() && worn.GetPrefabData().GetPrefabName() == prefab)
+				return true;
+		}
+
+		SCR_EntityHelper.DeleteEntityAndChildren(item);
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Le guid du composant change entre le prefab de base et la variante camo.
+	//! Les gilets AMF ont plusieurs stockages de la même classe : on en prend un libre.
+	protected static BaseInventoryStorageComponent HAM_FindStorage(IEntity owner, set<BaseInventoryStorageComponent> candidates, string id, set<BaseInventoryStorageComponent> used)
 	{
 		if (!candidates || id.IsEmpty())
 			return null;
 
 		string className = HAM_StorageClass(id);
 		BaseInventoryStorageComponent fallback;
-		int sameClass = 0;
 
 		foreach (BaseInventoryStorageComponent candidate : candidates)
 		{
 			if (!candidate)
+				continue;
+
+			if (used && used.Contains(candidate))
 				continue;
 
 			string componentId = GetComponentIdentifier(owner, candidate);
@@ -581,14 +674,11 @@ modded class SCR_PlayerArsenalLoadout
 			if (HAM_StorageClass(componentId) != className)
 				continue;
 
-			fallback = candidate;
-			sameClass++;
+			if (!fallback)
+				fallback = candidate;
 		}
 
-		if (sameClass == 1)
-			return fallback;
-
-		return null;
+		return fallback;
 	}
 
 	protected static string HAM_StorageClass(string id)

@@ -14,8 +14,9 @@ class HAM_HospitalZone
 
 class HAM_Hospital
 {
-	// Emprise physique AMF ~20×20 m.
-	protected static const float RADIUS = 25;
+	// Emprise AMF ~20×20 m, mais l'origine est au centre : 25 m laissait
+	// souvent le joueur « dans » l'hôpital hors zone (typiquement 30–45 m du QG).
+	protected static const float RADIUS = 45;
 
 	protected static ref array<ref HAM_HospitalZone> s_aZones;
 
@@ -270,6 +271,11 @@ class HAM_Hospital
 
 		SCR_CharacterBloodHitZone blood = damage.GetBloodHitZone();
 		if (blood && blood.GetHealthScaled() < 0.99)
+			return true;
+
+		// ACE : vitaux instables sans dégât vanilla visible.
+		ACE_Medical_VitalsComponent vitals = ACE_Medical_VitalsComponent.Cast(body.FindComponent(ACE_Medical_VitalsComponent));
+		if (vitals && vitals.GetVitalStateID() != ACE_Medical_EVitalStateID.STABLE)
 			return true;
 
 		return false;

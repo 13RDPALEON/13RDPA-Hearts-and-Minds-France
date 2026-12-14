@@ -179,9 +179,10 @@ class HAM_VehicleDepot
 			Tell(playerId, "Vous êtes trop loin de l'atelier.");
 			return;
 		}
-		if (!GarageAllows(prefab))
+		string deny;
+		if (!GarageAllowsReason(prefab, deny))
 		{
-			Print("[13RDPA H&M Depot] ajout refusé : objet hors tableau ou hors garage", LogLevel.WARNING);
+			Tell(playerId, "Atelier : objet refusé (" + deny + ").");
 			return;
 		}
 		if (count > MAX_ADD_COUNT)
@@ -1037,13 +1038,44 @@ class HAM_VehicleDepot
 	// Tableau = liste maître. Le filtre du garage est la seconde couche.
 	protected static bool GarageAllows(string prefab)
 	{
-		if (prefab.IsEmpty() || HAM_ArsenalBoardStore.IsVehiclePart(prefab) || !HAM_ArsenalBoardStore.IsShown(prefab))
+		string reason;
+		return GarageAllowsReason(prefab, reason);
+	}
+
+	protected static bool GarageAllowsReason(string prefab, out string reason)
+	{
+		reason = string.Empty;
+		if (prefab.IsEmpty())
+		{
+			reason = "prefab vide";
 			return false;
+		}
+
+		if (HAM_ArsenalBoardStore.IsVehiclePart(prefab))
+		{
+			reason = "pièce véhicule (pas un objet d'arsenal)";
+			return false;
+		}
+
+		if (!HAM_ArsenalBoardStore.IsShown(prefab))
+		{
+			reason = "masqué sur le tableau d'arsenal";
+			return false;
+		}
 
 		if (!HAM_VehicleDepotFilter.IsShown(prefab, true))
+		{
+			reason = "hors filtre garage";
 			return false;
+		}
 
-		return ArsenalData(prefab) != null;
+		if (!ArsenalData(prefab))
+		{
+			reason = "absent du catalogue arsenal";
+			return false;
+		}
+
+		return true;
 	}
 
 	//! Prix affiché, prix payé à l'ajout, prix rendu au retrait. Override du tableau, sinon le coût vanilla.

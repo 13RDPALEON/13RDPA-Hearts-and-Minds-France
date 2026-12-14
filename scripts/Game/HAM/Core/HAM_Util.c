@@ -2341,6 +2341,9 @@ class HAM_Util
 	//! Espacement mini entre WP véhicule : un rayon de complétion 40 m + points à 25 m = validation en chaîne sans bouger.
 	protected static const float ROAD_DRIVE_GAP = 140;
 
+	protected static float s_fRoadFailLogAt;
+	protected static int s_iRoadFailLogCount;
+
 	//------------------------------------------------------------------------------------------------
 	//! Trajet véhicule : long tour de routes, sinon marche le long du réseau. Filtre IED / densifie correctement.
 	static bool RoadDriveRoute(vector near, notnull array<vector> route, float minLength = 600, float iedClear = 45)
@@ -2360,16 +2363,21 @@ class HAM_Util
 		route.Clear();
 		if (!RoadDriveWalk(near, route, minLength))
 		{
-			Info(string.Format("WP trajet : échec près de <%1,%2> (pas de route)", Math.Round(near[0]), Math.Round(near[2])));
+			// Second essai plus large (zones isolées / Qaryat).
 			route.Clear();
-			return false;
+			if (!RoadDriveWalkWide(near, route, minLength))
+			{
+				LogRoadFail(near, "pas de route");
+				route.Clear();
+				return false;
+			}
 		}
 
 		SpaceRoute(route, ROAD_DRIVE_GAP);
 		StripIedPoints(route, iedClear);
 		if (!RouteUsable(route, minLength * 0.4, 0))
 		{
-			Info(string.Format("WP trajet : trajet trop court / coupé IED près de <%1,%2> (%3 pts)", Math.Round(near[0]), Math.Round(near[2]), route.Count()));
+			LogRoadFail(near, string.Format("trajet trop court / coupé IED (%1 pts)", route.Count()));
 			route.Clear();
 			return false;
 		}
@@ -2379,12 +2387,37 @@ class HAM_Util
 	}
 
 	//------------------------------------------------------------------------------------------------
+	protected static void LogRoadFail(vector near, string reason)
+	{
+		s_iRoadFailLogCount++;
+		float now = Now();
+		if (now - s_fRoadFailLogAt < 30 && s_iRoadFailLogCount > 1)
+			return;
+
+		s_fRoadFailLogAt = now;
+		Info(string.Format("WP trajet : échec près de <%1,%2> (%3, total session %4)", Math.Round(near[0]), Math.Round(near[2]), reason, s_iRoadFailLogCount));
+	}
+
+	//------------------------------------------------------------------------------------------------
 	//! Enchaîne les tronçons avec un vrai espacement (plus de grappe 25 m + saut 2 km).
 	protected static bool RoadDriveWalk(vector near, notnull array<vector> route, float minLength)
 	{
+		return RoadDriveWalkRadius(near, route, minLength, 80, 4);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Variante large : rayon route 250 m, largeur mini 0 (pistes étroites).
+	protected static bool RoadDriveWalkWide(vector near, notnull array<vector> route, float minLength)
+	{
+		return RoadDriveWalkRadius(near, route, minLength, 250, 0);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool RoadDriveWalkRadius(vector near, notnull array<vector> route, float minLength, float roadSearch, float minWidth)
+	{
 		route.Clear();
 		vector start;
-		if (!RoadPoint(near, 80, start, 4) || !VehicleSpot(start))
+		if (!RoadPoint(near, roadSearch, start, minWidth) || !VehicleSpot(start))
 			return false;
 
 		RoadNetworkManager roads = RoadManager();
@@ -2393,7 +2426,7 @@ class HAM_Util
 
 		BaseRoad road;
 		float dist;
-		if (!FindRoad(roads, start, 4, road, dist) || !road)
+		if (!FindRoad(roads, start, minWidth, road, dist) || !road)
 			return false;
 
 		PushRoutePoint(route, Ground(start), ROAD_DRIVE_GAP);
@@ -2404,7 +2437,7 @@ class HAM_Util
 			float angle = spin + (Math.PI2 * dir / 4);
 			vector far = tip + Vector(Math.Cos(angle) * 2500, 0, Math.Sin(angle) * 2500);
 			array<vector> extra = {};
-			if (!RoadRoute(tip, far, extra, 4))
+			if (!RoadRoute(tip, far, extra, minWidth))
 				continue;
 
 			foreach (vector point : extra)

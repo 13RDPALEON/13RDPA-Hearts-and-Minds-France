@@ -2074,12 +2074,15 @@ modded class SCR_MineDamageManager
 
 	override event protected void OnDamageStateChanged(EDamageState newState, EDamageState previousDamageState, bool isJIP)
 	{
+		// Capturer l'owner avant super : après DESTROYED le RplItem peut être déjà désinscrit
+		// (log : Attempting to send an RPC through unregistred item SCR_MineDamageManager).
+		IEntity owner = GetOwner();
 		super.OnDamageStateChanged(newState, previousDamageState, isJIP);
-		if (newState != EDamageState.DESTROYED || !Replication.IsServer())
+		if (newState != EDamageState.DESTROYED || !Replication.IsServer() || !owner)
 			return;
 
-		HAM_Devices.OnDeviceDestroyed(GetOwner());
+		HAM_Devices.OnDeviceDestroyed(owner);
 		if (!isJIP)
-			HAM_SideMissions.DamageTowerNear(GetOwner());
+			HAM_SideMissions.DamageTowerNear(owner);
 	}
 }

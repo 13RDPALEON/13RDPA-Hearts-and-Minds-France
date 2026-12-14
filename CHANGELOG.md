@@ -1,5 +1,27 @@
 # 13RDPA Hearts and Minds France
 
+## 1.2.0
+
+### Stabilité serveur
+- Garde-fous sur les patrouilles hélico (Mi-24) : plus de respawn immédiat / delete qui pouvait faire crasher le serveur (Access Violation RPL).
+- Embarquement air plus long, appareil conservé si l’équipage rate le timeout.
+- Garde ACE Medical Circulation (arrêt cardiaque) pour éviter les VME sur entité déjà détruite.
+- Mines : owner capturé avant destruction pour limiter les RPC sur item désinscrit.
+
+### Arsenal / tableau / garage
+- Tri arsenal stabilisé : file RPC, index, UI paginée, cache filtré.
+- Templates Bacon initialisés avant le GunBuilder (plus de « no arsenal loadout templates » au boot).
+- Atelier véhicule : message clair quand un objet est refusé (raison affichée).
+
+### Front / IA
+- Marqueurs de zone (`HAM_Slave`) : mats FlagPole invisibles (plus de drapeaux plantés sur les routes).
+- Fantômes : purge des groupes MEI hors mission **et** des soldats orphelins ; passes différées au restart + nettoyage périodique.
+- Trajets véhicules : second essai plus large si « pas de route », logs rate-limités.
+
+### Prefabs / localisation
+- Table de localisation AI remplie (EN/FR).
+- Override caisse polyresine AMF : bons matériaux (fini le remap USSR cassé).
+
 ## 1.1.0
 
 ### Hôpital

@@ -14,12 +14,15 @@ class HAM_CorpsBeretComponent : ScriptComponent
 	protected static IEntity s_Preview;
 	protected static ItemPreviewManagerEntity s_PreviewManager;
 	protected static ItemPreviewWidget s_PreviewWidget;
+	protected static ResourceName s_PreviewBeret;
 
-	static void RememberPreview(IEntity preview, ItemPreviewManagerEntity manager, ItemPreviewWidget widget)
+	static void RememberPreview(IEntity preview, ItemPreviewManagerEntity manager, ItemPreviewWidget widget, ResourceName beret = ResourceName.Empty)
 	{
 		s_Preview = preview;
 		s_PreviewManager = manager;
 		s_PreviewWidget = widget;
+		if (beret)
+			s_PreviewBeret = beret;
 	}
 
 	//! Le lobby montre les groupes (Bravo, India…). Le mannequin suit le groupe survolé.
@@ -28,7 +31,21 @@ class HAM_CorpsBeretComponent : ScriptComponent
 		if (!s_Preview)
 			return;
 
-		ApplyPreview(s_Preview, ForLoadout(groupName, string.Empty));
+		s_PreviewBeret = ForLoadout(groupName, string.Empty);
+		ApplyPreview(s_Preview, s_PreviewBeret);
+		RefreshPreview();
+		GetGame().GetCallqueue().CallLater(RefreshPreview, 120, false);
+		GetGame().GetCallqueue().CallLater(RefreshPreview, 400, false);
+	}
+
+	static void RefreshPreview()
+	{
+		if (!s_Preview)
+			return;
+
+		if (s_PreviewBeret)
+			ApplyPreview(s_Preview, s_PreviewBeret);
+
 		if (s_PreviewManager && s_PreviewWidget)
 			s_PreviewManager.SetPreviewItem(s_PreviewWidget, s_Preview, null, true);
 	}
@@ -40,11 +57,58 @@ class HAM_CorpsBeretComponent : ScriptComponent
 			return;
 
 		GetGame().GetCallqueue().CallLater(EquipLater, 400, false);
+		GetGame().GetCallqueue().CallLater(EquipLater, 1600, false);
 	}
 
 	protected void EquipLater()
 	{
-		Equip(GetOwner(), m_sBeret);
+		EquipIfBare(GetOwner(), m_sBeret);
+	}
+
+	//! Béret selon le groupe lobby, sinon le loadout / prefab.
+	static ResourceName ForPlayer(int playerId, IEntity body)
+	{
+		string loadoutName = string.Empty;
+		SCR_PlayerControllerGroupComponent groups = SCR_PlayerControllerGroupComponent.GetPlayerControllerComponent(playerId);
+		if (groups && groups.GetPlayersGroup())
+		{
+			HAM_13RDPALobbyGroupDef def = HAM_GroupAccessHelper.GetLobbyGroupDefForGroup(groups.GetPlayersGroup());
+			if (def)
+				loadoutName = def.m_sName;
+		}
+
+		ResourceName prefabName = ResourceName.Empty;
+		if (body && body.GetPrefabData())
+			prefabName = body.GetPrefabData().GetPrefabName();
+
+		if (loadoutName.IsEmpty())
+		{
+			SCR_LoadoutManager loadouts = GetGame().GetLoadoutManager();
+			if (loadouts)
+			{
+				SCR_BasePlayerLoadout selected = loadouts.GetPlayerLoadout(playerId);
+				if (selected)
+					loadoutName = selected.GetLoadoutName();
+			}
+		}
+
+		return ForLoadout(loadoutName, prefabName);
+	}
+
+	//! Ne pose le béret de groupe que si la tête est nue (ne pas écraser un stuff Bacon).
+	static void ScheduleEquipIfBare(int playerId, IEntity body)
+	{
+		if (!Replication.IsServer() || !body || playerId <= 0)
+			return;
+
+		ResourceName beret = ForPlayer(playerId, body);
+		ScriptCallQueue queue = GetGame().GetCallqueue();
+		if (!queue)
+			return;
+
+		queue.CallLater(EquipIfBare, 700, false, body, beret);
+		queue.CallLater(EquipIfBare, 1500, false, body, beret);
+		queue.CallLater(EquipIfBare, 2800, false, body, beret);
 	}
 
 	static ResourceName ForLoadout(string loadoutName, ResourceName prefab)
@@ -108,6 +172,22 @@ class HAM_CorpsBeretComponent : ScriptComponent
 			slot.AttachEntity(hat);
 	}
 
+	//! Si un casque / béret est déjà posé (stuff Bacon, arsenal…), on ne touche pas.
+	static void EquipIfBare(IEntity body, ResourceName beret)
+	{
+		if (!body || !beret)
+			return;
+
+		SCR_CharacterInventoryStorageComponent storage = SCR_CharacterInventoryStorageComponent.Cast(body.FindComponent(SCR_CharacterInventoryStorageComponent));
+		if (!storage)
+			return;
+
+		if (storage.GetClothFromArea(LoadoutHeadCoverArea))
+			return;
+
+		Equip(body, beret);
+	}
+
 	static void Equip(IEntity body, ResourceName beret)
 	{
 		if (!body || !beret)
@@ -125,6 +205,9 @@ class HAM_CorpsBeretComponent : ScriptComponent
 		if (worn)
 			SCR_EntityHelper.DeleteEntityAndChildren(worn);
 
+		if (manager.TrySpawnPrefabToStorage(beret, storage, -1, EStoragePurpose.PURPOSE_LOADOUT_PROXY))
+			return;
+
 		Resource resource = Resource.Load(beret);
 		if (!resource || !resource.IsValid())
 			return;
@@ -134,6 +217,12 @@ class HAM_CorpsBeretComponent : ScriptComponent
 			return;
 
 		manager.EquipCloth(hat);
+
+		IEntity wornAfter = storage.GetClothFromArea(LoadoutHeadCoverArea);
+		if (wornAfter && wornAfter.GetPrefabData() && wornAfter.GetPrefabData().GetPrefabName() == beret)
+			return;
+
+		SCR_EntityHelper.DeleteEntityAndChildren(hat);
 	}
 }
 
@@ -146,11 +235,32 @@ modded class SCR_LoadoutPreviewComponent
 			return preview;
 
 		ResourceName beret = HAM_CorpsBeretComponent.ForLoadout(loadout.GetLoadoutName(), loadout.GetLoadoutResource());
+
+		// Le joueur choisit surtout un groupe : le béret suit le groupe local s'il existe.
+		int localId = SCR_PlayerController.GetLocalPlayerId();
+		if (localId > 0)
+		{
+			SCR_GroupsManagerComponent groups = SCR_GroupsManagerComponent.GetInstance();
+			if (groups)
+			{
+				SCR_AIGroup group = groups.GetPlayerGroup(localId);
+				if (group)
+				{
+					HAM_13RDPALobbyGroupDef def = HAM_GroupAccessHelper.GetLobbyGroupDefForGroup(group);
+					if (def)
+						beret = HAM_CorpsBeretComponent.ForLoadout(def.m_sName, loadout.GetLoadoutResource());
+				}
+			}
+		}
+
 		HAM_CorpsBeretComponent.ApplyPreview(preview, beret);
-		HAM_CorpsBeretComponent.RememberPreview(preview, m_PreviewManager, m_wPreview);
+		HAM_CorpsBeretComponent.RememberPreview(preview, m_PreviewManager, m_wPreview, beret);
 
 		if (m_PreviewManager && m_wPreview)
 			m_PreviewManager.SetPreviewItem(m_wPreview, preview, attributes, true);
+
+		GetGame().GetCallqueue().CallLater(HAM_CorpsBeretComponent.RefreshPreview, 120, false);
+		GetGame().GetCallqueue().CallLater(HAM_CorpsBeretComponent.RefreshPreview, 400, false);
 
 		return preview;
 	}

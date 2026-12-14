@@ -2,6 +2,89 @@
 // Filtre catalogue + coût / rank + volume sac à la prise arsenal.
 //------------------------------------------------------------------------------------------------
 
+//! Liste brute des objets d'arsenal, calculée une fois après la fusion des catalogues.
+class HAM_ArsenalItemCache
+{
+	protected static ref array<SCR_ArsenalItem> s_aRaw;
+	protected static ref array<SCR_ArsenalItem> s_aFiltered;
+	protected static int s_iEpoch;
+	protected static int s_iFilteredHiddenEpoch = -1;
+
+	static int Epoch()
+	{
+		return s_iEpoch;
+	}
+
+	static array<SCR_ArsenalItem> Raw()
+	{
+		if (!s_aRaw || s_aRaw.IsEmpty())
+			return null;
+
+		return s_aRaw;
+	}
+
+	static array<SCR_ArsenalItem> Filtered()
+	{
+		if (!s_aFiltered || s_aFiltered.IsEmpty())
+			return null;
+
+		if (s_iFilteredHiddenEpoch != HAM_ArsenalBoardStore.HiddenEpoch())
+			return null;
+
+		return s_aFiltered;
+	}
+
+	static void Store(array<SCR_ArsenalItem> items)
+	{
+		s_aRaw = {};
+		s_aFiltered = null;
+		s_iFilteredHiddenEpoch = -1;
+		if (!items)
+			return;
+
+		foreach (SCR_ArsenalItem item : items)
+		{
+			if (item)
+				s_aRaw.Insert(item);
+		}
+
+		if (s_aRaw.IsEmpty())
+			s_aRaw = null;
+	}
+
+	static void StoreFiltered(array<SCR_ArsenalItem> items)
+	{
+		s_aFiltered = {};
+		s_iFilteredHiddenEpoch = HAM_ArsenalBoardStore.HiddenEpoch();
+		if (!items)
+		{
+			s_aFiltered = null;
+			s_iFilteredHiddenEpoch = -1;
+			return;
+		}
+
+		foreach (SCR_ArsenalItem item : items)
+		{
+			if (item)
+				s_aFiltered.Insert(item);
+		}
+
+		if (s_aFiltered.IsEmpty())
+		{
+			s_aFiltered = null;
+			s_iFilteredHiddenEpoch = -1;
+		}
+	}
+
+	static void Forget()
+	{
+		s_aRaw = null;
+		s_aFiltered = null;
+		s_iFilteredHiddenEpoch = -1;
+		s_iEpoch = s_iEpoch + 1;
+	}
+}
+
 modded class SCR_EntityCatalogManagerComponent
 {
 	protected static bool s_bTRNEntrySearch;
@@ -102,9 +185,39 @@ modded class SCR_EntityCatalogManagerComponent
 
 	override int GetAllArsenalItems(out array<SCR_ArsenalItem> allArsenalItems, SCR_EArsenalItemType typeFilter = -1, SCR_EArsenalItemMode modeFilter = -1, SCR_EArsenalGameModeType arsenalGameModeType = -1, EArsenalItemDisplayType requiresDisplayType = -1)
 	{
+		if (!allArsenalItems)
+			allArsenalItems = {};
+
+		allArsenalItems.Clear();
+		bool cacheable = typeFilter == -1 && modeFilter == -1;
+		if (cacheable && !HAM_ArsenalBoardStore.FilterPaused())
+		{
+			array<SCR_ArsenalItem> filtered = HAM_ArsenalItemCache.Filtered();
+			if (filtered)
+			{
+				foreach (SCR_ArsenalItem filteredItem : filtered)
+				{
+					if (filteredItem)
+						allArsenalItems.Insert(filteredItem);
+				}
+
+				return allArsenalItems.Count();
+			}
+		}
+
 		array<SCR_ArsenalItem> local = {};
-		if (m_FactionManager)
+		if (cacheable && HAM_ArsenalItemCache.Raw())
+		{
+			array<SCR_ArsenalItem> cached = HAM_ArsenalItemCache.Raw();
+			foreach (SCR_ArsenalItem cachedItem : cached)
+				local.Insert(cachedItem);
+		}
+		else if (m_FactionManager)
+		{
 			super.GetAllArsenalItems(local, typeFilter, modeFilter, arsenalGameModeType, requiresDisplayType);
+			if (cacheable)
+				HAM_ArsenalItemCache.Store(local);
+		}
 
 		// Copie avant le filtre : le vanilla peut renvoyer son tableau interne.
 		array<SCR_ArsenalItem> copy = {};
@@ -118,11 +231,7 @@ modded class SCR_EntityCatalogManagerComponent
 		}
 
 		HAM_ArsenalBoardStore.FilterList(copy);
-		if (!allArsenalItems)
-			allArsenalItems = {};
-
-		allArsenalItems.Clear();
-		array<string> seen = {};
+		map<string, int> seen = new map<string, int>();
 		foreach (SCR_ArsenalItem item : copy)
 		{
 			if (!item)
@@ -139,14 +248,18 @@ modded class SCR_EntityCatalogManagerComponent
 			// Un nom vide n'identifie pas l'objet : les fusionner n'en laisserait qu'un.
 			if (!prefab.IsEmpty())
 			{
-				if (seen.Contains(prefab))
+				int ignored;
+				if (seen.Find(prefab, ignored))
 					continue;
 
-				seen.Insert(prefab);
+				seen.Set(prefab, 1);
 			}
 
 			allArsenalItems.Insert(item);
 		}
+
+		if (cacheable && !HAM_ArsenalBoardStore.FilterPaused() && allArsenalItems.Count() > 0)
+			HAM_ArsenalItemCache.StoreFiltered(allArsenalItems);
 
 		return allArsenalItems.Count();
 	}
@@ -163,6 +276,9 @@ modded class SCR_UniversalInventoryStorageComponent
 	override void OnPostInit(IEntity owner)
 	{
 		super.OnPostInit(owner);
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(this))
+			return;
+
 		GetGame().GetCallqueue().CallLater(HAM_ApplySavedVolume, 100, false);
 		GetGame().GetCallqueue().CallLater(HAM_ApplySavedVolume, 1000, false);
 	}
@@ -331,6 +447,9 @@ modded class SCR_UniversalInventoryStorageComponent
 
 	override bool CanStoreItem(IEntity item, int slotID)
 	{
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(this))
+			return super.CanStoreItem(item, slotID);
+
 		HAM_PrepareIncoming(item);
 		if (m_bTRNTrunkClosed)
 			return false;
@@ -340,6 +459,9 @@ modded class SCR_UniversalInventoryStorageComponent
 
 	override bool CanReplaceItem(IEntity nextItem, int slotID)
 	{
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(this))
+			return super.CanReplaceItem(nextItem, slotID);
+
 		HAM_PrepareIncoming(nextItem);
 		if (m_bTRNTrunkClosed)
 			return false;
@@ -366,6 +488,9 @@ modded class SCR_InventoryStorageManagerComponent
 	{
 		if (!item || !storage)
 			return false;
+
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(storage))
+			return super.CanInsertItemInActualStorage(item, storage, slotID);
 
 		SCR_UniversalInventoryStorageComponent bag = SCR_UniversalInventoryStorageComponent.Cast(storage);
 		if (bag)
@@ -743,7 +868,11 @@ modded class SCR_ArsenalManagerComponent
 		if (catalogs)
 			catalogs.HAM_DropMissingFactionPrefabs();
 
+		// Avant super : sinon Bacon log « no arsenal loadout templates » puis lit une map vide.
+		HAM_BaconTemplates.Ensure();
 		super.GunBuilderUI_ServerInit();
+		HAM_BaconTemplates.Ensure();
+		GetGame().GetCallqueue().CallLater(HAM_BaconTemplates.Ensure, 1500, false);
 	}
 
 	bool HAM_VanillaRankLock()

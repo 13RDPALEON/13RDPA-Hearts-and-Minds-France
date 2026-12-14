@@ -6,6 +6,22 @@ class HAM_ArsenalCatalog
 {
 	protected static ref map<string, string> s_mItemNames;
 
+	//! Libellé immédiat (nom de fichier) — pas de Resource.Load ni traduction.
+	static string ItemLabelQuick(string prefab)
+	{
+		if (prefab.IsEmpty())
+			return string.Empty;
+
+		if (!s_mItemNames)
+			s_mItemNames = new map<string, string>();
+
+		string cached;
+		if (s_mItemNames.Find(prefab, cached))
+			return cached;
+
+		return PrefabFileName(prefab);
+	}
+
 	static string ItemLabel(string prefab)
 	{
 		string fallback = PrefabFileName(prefab);

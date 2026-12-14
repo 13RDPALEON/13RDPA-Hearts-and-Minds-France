@@ -28,6 +28,12 @@ class HAM_VehicleBoardStore
 	protected static float s_fFlushArmedAt;
 	protected static int s_iNextFile;
 	protected static bool s_bRefreshQueued;
+	protected static int s_iRefreshIndex;
+	protected static ref map<string, int> s_mPendingDelta;
+	protected static bool s_bDeltaArmed;
+	protected static bool s_bCompactDirty;
+	protected static ref map<int, int> s_mSyncHidden;
+	protected static ref map<int, int> s_mSyncParams;
 
 	static void Start()
 	{
@@ -107,26 +113,50 @@ class HAM_VehicleBoardStore
 			return;
 
 		s_bRefreshQueued = true;
-		GetGame().GetCallqueue().CallLater(RefreshSpawnersNow, 200, false);
+		GetGame().GetCallqueue().CallLater(RefreshSpawnersNow, 800, false);
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected static void RefreshSpawnersNow()
 	{
-		s_bRefreshQueued = false;
-		if (s_aSpawners)
+		if (!s_aSpawners || s_aSpawners.IsEmpty())
 		{
-			for (int i = s_aSpawners.Count() - 1; i >= 0; i--)
-			{
-				SCR_CatalogEntitySpawnerComponent spawner = s_aSpawners[i];
-				if (spawner)
-					spawner.HAM_RefreshCatalog();
-				else
-					s_aSpawners.Remove(i);
-			}
+			s_bRefreshQueued = false;
+			HAM_VehicleSpawnUI.RefreshIfOpen();
+			return;
 		}
 
-		HAM_VehicleSpawnUI.RefreshIfOpen();
+		s_iRefreshIndex = s_aSpawners.Count() - 1;
+		RefreshNextSpawner();
+	}
+
+	protected static void RefreshNextSpawner()
+	{
+		if (!s_aSpawners || s_iRefreshIndex < 0)
+		{
+			s_bRefreshQueued = false;
+			HAM_VehicleSpawnUI.RefreshIfOpen();
+			return;
+		}
+
+		int index = s_iRefreshIndex;
+		s_iRefreshIndex = s_iRefreshIndex - 1;
+		if (index < s_aSpawners.Count())
+		{
+			SCR_CatalogEntitySpawnerComponent spawner = s_aSpawners[index];
+			if (spawner)
+				spawner.HAM_RefreshCatalog();
+			else
+				s_aSpawners.Remove(index);
+		}
+
+		if (s_iRefreshIndex >= 0)
+			GetGame().GetCallqueue().CallLater(RefreshNextSpawner, 150, false);
+		else
+		{
+			s_bRefreshQueued = false;
+			HAM_VehicleSpawnUI.RefreshIfOpen();
+		}
 	}
 
 	static bool IsHidden(string prefab)
@@ -153,9 +183,17 @@ class HAM_VehicleBoardStore
 		if (Replication.IsServer())
 		{
 			WriteVehicle(prefab);
-			BroadcastShown(prefab, shown);
-			RefreshSpawners();
+			QueueShownDelta(prefab, shown);
 		}
+	}
+
+	static void SetShownPack(string pack)
+	{
+		Start();
+		if (pack.IsEmpty())
+			return;
+
+		ApplyShownPackLocal(pack, true);
 	}
 
 	static bool HasCostOverride(string prefab)
@@ -348,13 +386,142 @@ class HAM_VehicleBoardStore
 			return;
 
 		Start();
-		PlayerController controller = GetGame().GetPlayerManager().GetPlayerController(playerId);
-		SCR_PlayerController player = SCR_PlayerController.Cast(controller);
+		if (!s_mSyncHidden)
+			s_mSyncHidden = new map<int, int>();
+
+		s_mSyncHidden.Set(playerId, 0);
+		StreamHidden(playerId);
+	}
+
+	protected static void StreamHidden(int playerId)
+	{
+		PlayerManager players = GetGame().GetPlayerManager();
+		if (!players)
+			return;
+
+		SCR_PlayerController player = SCR_PlayerController.Cast(players.GetPlayerController(playerId));
 		if (!player)
 			return;
 
-		SendHidden(player);
-		SendParams(player);
+		int cursor = 0;
+		if (s_mSyncHidden)
+			s_mSyncHidden.Find(playerId, cursor);
+
+		if (!s_aHidden || s_aHidden.IsEmpty())
+		{
+			player.HAM_VehicleBoardSyncHidden("!|");
+			if (s_mSyncHidden)
+				s_mSyncHidden.Remove(playerId);
+
+			BeginParamsStream(playerId);
+			return;
+		}
+
+		string prefix = "*|";
+		if (cursor < 1)
+			prefix = "!|";
+
+		string chunk = prefix;
+		int count = 0;
+		int i = cursor;
+		int total = s_aHidden.Count();
+		while (i < total && count < 40)
+		{
+			string prefab = s_aHidden[i];
+			if (!prefab.IsEmpty())
+			{
+				chunk = chunk + prefab + "|";
+				count = count + 1;
+			}
+
+			i = i + 1;
+		}
+
+		if (count > 0)
+			player.HAM_VehicleBoardSyncHidden(chunk);
+
+		if (i < total)
+		{
+			if (!s_mSyncHidden)
+				s_mSyncHidden = new map<int, int>();
+
+			s_mSyncHidden.Set(playerId, i);
+			GetGame().GetCallqueue().CallLater(StreamHidden, 70, false, playerId);
+			return;
+		}
+
+		if (s_mSyncHidden)
+			s_mSyncHidden.Remove(playerId);
+
+		BeginParamsStream(playerId);
+	}
+
+	protected static void BeginParamsStream(int playerId)
+	{
+		if (!s_mSyncParams)
+			s_mSyncParams = new map<int, int>();
+
+		s_mSyncParams.Set(playerId, 0);
+		StreamParams(playerId);
+	}
+
+	protected static void StreamParams(int playerId)
+	{
+		PlayerManager players = GetGame().GetPlayerManager();
+		if (!players)
+			return;
+
+		SCR_PlayerController player = SCR_PlayerController.Cast(players.GetPlayerController(playerId));
+		if (!player)
+			return;
+
+		int costCount = 0;
+		int rankCount = 0;
+		int cargoCount = 0;
+		if (s_aCostPrefab)
+			costCount = s_aCostPrefab.Count();
+		if (s_aRankPrefab)
+			rankCount = s_aRankPrefab.Count();
+		if (s_aCargoPrefab)
+			cargoCount = s_aCargoPrefab.Count();
+
+		int total = costCount;
+		if (rankCount > total)
+			total = rankCount;
+		if (cargoCount > total)
+			total = cargoCount;
+
+		int cursor = 0;
+		if (s_mSyncParams)
+			s_mSyncParams.Find(playerId, cursor);
+
+		if (total < 1)
+		{
+			player.HAM_VehicleBoardSyncParams("!|", "!|", "!|");
+			if (s_mSyncParams)
+				s_mSyncParams.Remove(playerId);
+
+			return;
+		}
+
+		string prefix = "*|";
+		if (cursor < 1)
+			prefix = "!|";
+
+		player.HAM_VehicleBoardSyncParams(prefix + SliceInts(s_aCostPrefab, s_aCostValue, cursor, 40), prefix + SliceInts(s_aRankPrefab, s_aRankValue, cursor, 40), prefix + SliceFloats(s_aCargoPrefab, s_aCargoValue, cursor, 40));
+		cursor = cursor + 40;
+		if (cursor < total)
+		{
+			if (!s_mSyncParams)
+				s_mSyncParams = new map<int, int>();
+
+			s_mSyncParams.Set(playerId, cursor);
+			GetGame().GetCallqueue().CallLater(StreamParams, 70, false, playerId);
+			return;
+		}
+
+		if (s_mSyncParams)
+			s_mSyncParams.Remove(playerId);
 	}
 
 	static void ApplyHiddenPack(string pack)
@@ -422,6 +589,14 @@ class HAM_VehicleBoardStore
 		HAM_VehicleSpawnUI.RefreshIfOpen();
 	}
 
+	static void ApplyShownPack(string pack)
+	{
+		if (Replication.IsServer())
+			return;
+
+		ApplyShownPackLocal(pack, false);
+	}
+
 	static void ApplyParamsPack(string costs, string ranks, string cargos)
 	{
 		if (Replication.IsServer())
@@ -478,45 +653,79 @@ class HAM_VehicleBoardStore
 		}
 	}
 
-	protected static void SendHidden(SCR_PlayerController player)
+	protected static void QueueShownDelta(string prefab, bool shown)
 	{
-		if (!player)
+		if (!Replication.IsServer() || prefab.IsEmpty())
 			return;
 
-		if (!s_aHidden || s_aHidden.IsEmpty())
-		{
-			player.HAM_VehicleBoardSyncHidden("!|");
-			return;
-		}
+		if (!s_mPendingDelta)
+			s_mPendingDelta = new map<string, int>();
 
-		array<string> listed = {};
-		foreach (string prefab : s_aHidden)
+		int flag = 0;
+		if (shown)
+			flag = 1;
+
+		s_mPendingDelta.Set(prefab, flag);
+		ArmDeltaFlush();
+	}
+
+	protected static void ArmDeltaFlush()
+	{
+		if (!Replication.IsServer() || s_bDeltaArmed)
+			return;
+
+		if (!GetGame() || !GetGame().GetCallqueue())
+			return;
+
+		s_bDeltaArmed = true;
+		GetGame().GetCallqueue().CallLater(FlushShownDelta, 400, false);
+	}
+
+	protected static void FlushShownDelta()
+	{
+		s_bDeltaArmed = false;
+		if (!s_mPendingDelta || s_mPendingDelta.IsEmpty())
+			return;
+
+		array<string> keys = {};
+		foreach (string prefab, int flag : s_mPendingDelta)
 		{
 			if (!prefab.IsEmpty())
-				listed.Insert(prefab);
+				keys.Insert(prefab);
 		}
 
-		string chunk = "!|";
+		string pack = string.Empty;
 		int count = 0;
-		foreach (string prefab : listed)
+		foreach (string prefab : keys)
 		{
-			if (count >= 20)
-			{
-				player.HAM_VehicleBoardSyncHidden(chunk);
-				chunk = "*|";
-				count = 0;
-			}
+			if (count >= 40)
+				break;
 
-			chunk = chunk + prefab + "|";
+			int flag = 0;
+			if (!s_mPendingDelta.Find(prefab, flag))
+				continue;
+
+			s_mPendingDelta.Remove(prefab);
+			pack = pack + prefab + ":" + flag.ToString() + "|";
 			count = count + 1;
 		}
 
-		if (count > 0)
-			player.HAM_VehicleBoardSyncHidden(chunk);
+		if (!pack.IsEmpty())
+			BroadcastShownPack(pack);
+
+		RefreshSpawners();
+		if (s_mPendingDelta && !s_mPendingDelta.IsEmpty())
+		{
+			s_bDeltaArmed = true;
+			GetGame().GetCallqueue().CallLater(FlushShownDelta, 80, false);
+		}
 	}
 
-	protected static void BroadcastShown(string prefab, bool shown)
+	protected static void BroadcastShownPack(string pack)
 	{
+		if (pack.IsEmpty())
+			return;
+
 		PlayerManager players = GetGame().GetPlayerManager();
 		if (!players)
 			return;
@@ -527,8 +736,50 @@ class HAM_VehicleBoardStore
 		{
 			SCR_PlayerController player = SCR_PlayerController.Cast(players.GetPlayerController(playerId));
 			if (player)
-				player.HAM_VehicleBoardSyncShown(prefab, shown);
+				player.HAM_VehicleBoardSyncShownPack(pack);
 		}
+	}
+
+	protected static void ApplyShownPackLocal(string pack, bool persist)
+	{
+		if (pack.IsEmpty())
+			return;
+
+		string rest = pack;
+		while (!rest.IsEmpty())
+		{
+			int cut = rest.IndexOf("|");
+			string part = rest;
+			if (cut >= 0)
+			{
+				part = rest.Substring(0, cut);
+				rest = rest.Substring(cut + 1, rest.Length() - cut - 1);
+			}
+			else
+			{
+				rest = string.Empty;
+			}
+
+			int sep = part.LastIndexOf(":");
+			if (sep <= 0)
+				continue;
+
+			string prefab = part.Substring(0, sep);
+			string flagText = part.Substring(sep + 1, part.Length() - sep - 1);
+			bool shown = flagText != "0";
+			DropPath(s_aHidden, prefab);
+			if (!shown)
+				s_aHidden.Insert(prefab);
+
+			if (persist && Replication.IsServer())
+			{
+				WriteVehicle(prefab);
+				QueueShownDelta(prefab, shown);
+			}
+		}
+
+		RefreshSpawners();
+		HAM_VehicleSpawnUI.RefreshIfOpen();
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -786,17 +1037,120 @@ class HAM_VehicleBoardStore
 		}
 	}
 
+	protected static string ExcludedFile()
+	{
+		return Dir() + "excluded.json";
+	}
+
+	protected static string ParamsFile()
+	{
+		return Dir() + "params.json";
+	}
+
+	protected static bool IsCompactPath(string path)
+	{
+		if (path.IsEmpty())
+			return false;
+
+		if (path.Contains("excluded.json"))
+			return true;
+
+		return path.Contains("params.json");
+	}
+
+	protected static void ReadExcludedFile()
+	{
+		JsonLoadContext ctx = new JsonLoadContext();
+		if (!HAM_ProfileFiles.ReadJson(ctx, ExcludedFile()))
+			return;
+
+		string pack;
+		if (!ctx.ReadValue("items", pack) || pack.IsEmpty())
+			return;
+
+		s_aHidden = {};
+		string rest = pack;
+		while (!rest.IsEmpty())
+		{
+			int cut = rest.IndexOf("|");
+			string part = rest;
+			if (cut >= 0)
+			{
+				part = rest.Substring(0, cut);
+				rest = rest.Substring(cut + 1, rest.Length() - cut - 1);
+			}
+			else
+			{
+				rest = string.Empty;
+			}
+
+			part.Trim();
+			if (!part.IsEmpty())
+				s_aHidden.Insert(part);
+		}
+	}
+
+	protected static void ReadParamsFile()
+	{
+		JsonLoadContext ctx = new JsonLoadContext();
+		if (!HAM_ProfileFiles.ReadJson(ctx, ParamsFile()))
+			return;
+
+		string costs;
+		string ranks;
+		string cargos;
+		ctx.ReadValue("costs", costs);
+		ctx.ReadValue("ranks", ranks);
+		ctx.ReadValue("cargos", cargos);
+		array<string> costKeys;
+		array<int> costValues;
+		ParseIntPairs(costs, costKeys, costValues);
+		s_aCostPrefab = costKeys;
+		s_aCostValue = costValues;
+		array<string> rankKeys;
+		array<int> rankValues;
+		ParseIntPairs(ranks, rankKeys, rankValues);
+		s_aRankPrefab = rankKeys;
+		s_aRankValue = rankValues;
+		array<string> cargoKeys;
+		array<float> cargoValues;
+		ParseFloatPairs(cargos, cargoKeys, cargoValues);
+		s_aCargoPrefab = cargoKeys;
+		s_aCargoValue = cargoValues;
+	}
+
 	protected static void Load()
 	{
 		HAM_ProfileFiles.EnsureDir(HAM_ProfileFiles.ProfilePath("13RDPA_HeartsAndMinds/Trie/"));
 		HAM_ProfileFiles.EnsureDir(Dir());
+		bool compact = FileIO.FileExists(ExcludedFile()) || FileIO.FileExists(ParamsFile());
+		if (compact)
+		{
+			ReadExcludedFile();
+			ReadParamsFile();
+		}
+
 		array<string> files = {};
 		HAM_ProfileFiles.ListJson(Dir(), files);
-		if (!files.IsEmpty())
+		int itemFiles = 0;
+		foreach (string path : files)
 		{
-			foreach (string path : files)
-				ReadVehicleFile(path);
+			if (IsCompactPath(path))
+				continue;
 
+			itemFiles = itemFiles + 1;
+			ReadVehicleFile(path);
+		}
+
+		if (compact || itemFiles > 0)
+		{
+			if (!compact && itemFiles > 0)
+			{
+				s_bCompactDirty = true;
+				WriteCompact();
+			}
+
+			Print(string.Format("%1 chargé — exclus: %2, coûts: %3, fichiers Vehicule: %4, compact: %5", LOG_PREFIX, s_aHidden.Count(), s_aCostPrefab.Count(), itemFiles, compact), LogLevel.NORMAL);
 			return;
 		}
 
@@ -864,6 +1218,10 @@ class HAM_VehicleBoardStore
 			s_mFile = new map<string, string>();
 
 		s_mFile.Set(prefab, path);
+		DropPath(s_aHidden, prefab);
+		RemoveInt(s_aCostPrefab, s_aCostValue, prefab);
+		RemoveInt(s_aRankPrefab, s_aRankValue, prefab);
+		RemoveFloat(s_aCargoPrefab, s_aCargoValue, prefab);
 		int index = HAM_ProfileFiles.IndexInName(path, "Vehicule_");
 		if (index >= s_iNextFile)
 			s_iNextFile = index + 1;
@@ -961,6 +1319,8 @@ class HAM_VehicleBoardStore
 
 		if (s_mDirty && !s_mDirty.IsEmpty())
 			ArmFlush();
+		else if (s_bCompactDirty)
+			WriteCompact();
 	}
 
 	protected static void WriteVehicle(string prefab)
@@ -972,6 +1332,7 @@ class HAM_VehicleBoardStore
 			s_mDirty = new map<string, int>();
 
 		s_mDirty.Set(prefab, 1);
+		s_bCompactDirty = true;
 		ArmFlush();
 	}
 
@@ -1011,7 +1372,41 @@ class HAM_VehicleBoardStore
 		s_bFlushArmed = false;
 		WriteDirtyBatch(20);
 		if (s_mDirty && !s_mDirty.IsEmpty())
+		{
 			ArmFlush();
+			return;
+		}
+
+		if (s_bCompactDirty)
+			WriteCompact();
+	}
+
+	protected static void WriteCompact()
+	{
+		s_bCompactDirty = false;
+		if (!Replication.IsServer())
+			return;
+
+		HAM_ProfileFiles.EnsureDir(Dir());
+		string hiddenPack = string.Empty;
+		if (s_aHidden)
+		{
+			foreach (string prefab : s_aHidden)
+			{
+				if (!prefab.IsEmpty())
+					hiddenPack = hiddenPack + prefab + "|";
+			}
+		}
+
+		JsonSaveContext excluded = new JsonSaveContext();
+		excluded.WriteValue("items", hiddenPack);
+		HAM_JsonQueue.Add(excluded, ExcludedFile());
+
+		JsonSaveContext paramsCtx = new JsonSaveContext();
+		paramsCtx.WriteValue("costs", SliceInts(s_aCostPrefab, s_aCostValue, 0, 99999));
+		paramsCtx.WriteValue("ranks", SliceInts(s_aRankPrefab, s_aRankValue, 0, 99999));
+		paramsCtx.WriteValue("cargos", SliceFloats(s_aCargoPrefab, s_aCargoValue, 0, 99999));
+		HAM_JsonQueue.Add(paramsCtx, ParamsFile());
 	}
 
 	protected static void WriteDirtyBatch(int limit)

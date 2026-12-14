@@ -309,9 +309,12 @@ class HAM_Mission
 		BuildState();
 		FindConflictBases();
 		HAM_Save.Load();
-		// Avant les garnisons : la persistance du monde a pu ramener des US de la session précédente.
+		// Avant les garnisons : la persistance du monde a pu ramener des MEI de la session précédente.
+		// Plusieurs passes : le WorldState peut finir de spawner les IA après le Start().
 		HAM_Garrison.PurgeUntrackedEnemies();
 		GetGame().GetCallqueue().CallLater(HAM_Garrison.PurgeUntrackedEnemiesLater, 2000, false);
+		GetGame().GetCallqueue().CallLater(HAM_Garrison.PurgeUntrackedEnemiesLater, 8000, false);
+		GetGame().GetCallqueue().CallLater(HAM_Garrison.PurgeUntrackedEnemiesLater, 20000, false);
 		PlaceZonePrefabs();
 		HAM_SideMissions.DropPersisted();
 		GetGame().GetCallqueue().CallLater(HAM_SideMissions.DropPersisted, 2000, false);
