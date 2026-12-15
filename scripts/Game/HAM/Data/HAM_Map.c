@@ -142,7 +142,8 @@ class HAM_MapDef
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Base principale ennemie : dernière cellule de la chaîne. Sa prise entière termine la partie.
+	//! Base principale ennemie. neighbors : cellules à tenir toutes avant qu'elle soit au front.
+	//! Sa prise entière termine la partie.
 	void EnemyHq(string name, vector pos, float radius, string neighbors)
 	{
 		HAM_MapPoint point = Add(name, HAM_ERole.ENEMY_HQ, pos, radius, name);

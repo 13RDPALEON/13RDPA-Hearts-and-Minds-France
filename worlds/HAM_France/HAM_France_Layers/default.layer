@@ -340,13 +340,57 @@ SCR_CampaignFactionManager CampaignFactionManager1 : "{F1AC26310BAE3788}Prefabs/
   }
  }
 }
+SCR_DestructibleBuildingEntity Ville_De_Charba_Decors : "{1967798A92CE3EE0}PresetsBuild/Village/VB28.et" {
+ coords 4077.312 1.375 4016.54
+ angles 0 0 0
+ {
+  SCR_DestructibleBuildingEntity : "{58DC4EEA74A5163F}PresetsBuild/Village/VB3.et" {
+   coords 31.028 0 -7.487
+   angles 0 0 0
+  }
+  SCR_DestructibleBuildingEntity : "{86937F0374F2BBE5}PresetsBuild/Village/VB27.et" {
+   coords -31.325 0 49.527
+   angles 0 74.009 0
+  }
+  SCR_DestructibleBuildingEntity : "{FCFB35739E2BA98B}PresetsBuild/Village/VB29.et" {
+   coords -44.516 -0.001 14.754
+   angles 0 0 0
+  }
+ }
+}
 GenericEntity QG_JOUEUR : "{2289D6C61F1BCB75}Prefabs/Compositions/Slotted/SlotFlatSmall/Headquarters_S_Conflict_FR_01.et" {
  coords 8576.31 1.037 2954.453
  angles 0 -92.062 0
 }
-GenericEntity SLAVE_Maitre_Jabal_Al_Harib_RV_Depot_De_Tirsana_R100 : "{253C2F12F79B289D}Prefabs/HAM/Zones/HAM_SupplyCache.et" {
- coords 6532.805 1.35 3179.129
- angles 0 55.448 0
+$grp GenericEntity : "{253C2F12F79B289D}Prefabs/HAM/Zones/HAM_SupplyCache.et" {
+ SLAVE_Maitre_Jabal_Al_Harib_RV_Depot_De_Tirsana_R100 {
+  coords 6532.805 1.35 3179.129
+  angles 0 55.448 0
+ }
+ SLAVE_Maitre_Aeroport_De_Dula_RV_Depot_De_Chubba_R300 {
+  coords 5088.391 1.375 3278.744
+  angles 0 2.872 0
+ }
+ SLAVE_Maitre_Chaddy_RV_Depot_De_Yatim_R300 {
+  coords 3742.647 5.969 404.249
+  angles 0 -170.364 0
+ }
+ SLAVE_Maitre_Ziggi_RV_Entrepot_Stally_R300 {
+  coords 8173.447 15.656 7044.773
+  angles 0 81.197 0
+ }
+ SLAVE_Maitre_Chakka_RV_Entrepot_de_Bidju_R150 {
+  coords 4500.663 19.375 8193.196
+  angles 0 157.793 0
+ }
+ SLAVE_Maitre_Base_De_Alnajm_RV_Depot_De_Irajb_R300 {
+  coords 1319.251 1.375 5562.477
+  angles 0 77.705 0
+ }
+ SLAVE_Maitre_Base_De_Alnajm_RV_Depot_De_Qahib_R200 {
+  coords 941.409 1.375 6832.66
+  angles 0 -176.041 0
+ }
 }
 $grp GenericEntity : "{28B8CDE40D97C895}Prefabs/HAM/Zones/HAM_Slave.et" {
  SLAVE_Maitre_Jabal_Al_Harib_Planque_Podjari_R300 {
@@ -372,10 +416,158 @@ $grp GenericEntity : "{28B8CDE40D97C895}Prefabs/HAM/Zones/HAM_Slave.et" {
  ZONE_MINE_CQB_PATROUILLE_R300 {
   coords 8231.348 1.375 758.853
  }
+ SLAVE_Maitre_Aeroport_De_Dula_City_Dula_R300 {
+  coords 4688.666 1.373 831.991
+ }
+ ZONE_MINE_CQB_PATROUILLE_R100_2 {
+  coords 4854.196 1.375 796.404
+ }
+ SLAVE_Maitre_Aeroport_De_Dula_Planque_Chubba_R350 {
+  coords 4695.004 1.376 2327.259
+ }
+ SLAVE_Maitre_Chaddy_Planque_Chaddy_Est_R200 {
+  coords 3145.187 6 1697.767
+ }
+ SLAVE_Maitre_Chaddy_City_Chaddy_Centre_R200 {
+  coords 3141.243 5.999 1530.204
+ }
+ SLAVE_Maitre_Chaddy_City_Chaddy_Nord_R200 {
+  coords 2989.538 6 1467.313
+ }
+ SLAVE_Maitre_Chaddy_Planque_Chaddy_Ouest_R200 {
+  coords 3059.714 6 1274.191
+ }
+ ZONE_CQB_PATROUILLE_R100 {
+  coords 2982.534 3.625 1880.083
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200 {
+  coords 3313.907 6 1037.87
+ }
+ ZONE_MINE_CQB_PATROUILLE_R300_2 {
+  coords 1478.873 62.833 1151.15
+ }
+ ZONE_MINE_CQB_PATROUILLE_R300_3 {
+  coords 4954.983 1.406 3758.073
+ }
+ ZONE_MINE_CQB_PATROUILLE_R300_4 {
+  coords 5801.44 2.871 4485.866
+ }
+ SLAVE_Maitre_Ziggi_Planque_Jabal_R500 {
+  coords 7798.98 90.5 9812.768
+ }
+ ZONE_MINE_CQB_PATROUILLE_R200_5 {
+  coords 7457.845 29.422 8177.59
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R300_6 {
+  coords 7383.229 15.906 8076.703
+ }
+ SLAVE_Maitre_Ziggi_Planque_Ghabet_R300 {
+  coords 7576.855 15.657 5389.722
+ }
+ ZONE_MINE_CQB_PATROUILLE_R200_7 {
+  coords 7509.099 15.657 5475.709
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200_8 {
+  coords 7840.369 15.655 6446.98
+ }
+ SLAVE_Maitre_Ziggi_City_Muzdawij_R500 {
+  coords 9701.196 68.252 7057.952
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R300_9 {
+  coords 5610.587 79.313 9563.48
+ }
+ ZONE_MINE_CQB_PATROUILLE_R100_10 {
+  coords 4527.283 15.657 7003.646
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200_11 {
+  coords 4358.884 19.373 8199.914
+ }
+ SLAVE_Maitre_Chakka_City_Bidju_R300 {
+  coords 4464.775 19.373 8260.217
+ }
+ SLAVE_Maitre_Chakka_Planque_Madinat_Ouest_R200 {
+  coords 5027.611 15.658 6673.818
+ }
+ ZONE_CQB_R200_12 {
+  coords 4909.932 15.656 6619.696
+ }
+ ZONE_CQB_R200_2 {
+  coords 4891.658 15.656 6702.181
+ }
+ ZONE_CQB_R200_3 {
+  coords 5011.201 15.656 6610.131
+ }
+ SLAVE_Maitre_Chakka_City_Madinat_Centre_R200 {
+  coords 4767.021 15.656 6683.527
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200_13 {
+  coords 4550.435 15.656 6714.707
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200_14 {
+  coords 5245.286 15.657 6749.659
+ }
+ SLAVE_Maitre_Chakka_City_Village_De_Madinat_R200 {
+  coords 3983.881 15.658 7074.435
+ }
+ SLAVE_Maitre_Kazzy_Planque_Nyjhab_R300 {
+  coords 2315.485 15.655 8454.884
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R200_15 {
+  coords 1193.239 10.249 6428.358
+ }
+ ZONE_MINE_CQB_PATROUILLE_R150_16 {
+  coords 1135.419 1.375 6629.003
+ }
+ ZONE_MINE_CQB_PATROUILLE_R150_17 {
+  coords 1256.167 1.375 6738.267
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R250_17 {
+  coords 1125.086 1.563 6211.514
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R300_18 {
+  coords 880.064 1.375 6835.008
+ }
+ SLAVE_Maitre_Kazzy_City_Barrage_De_Kazzy_R200 {
+  coords 1994.538 15.658 7397.533
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R150_19 {
+  coords 2110.841 15.657 7565.067
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R150_20 {
+  coords 1861.592 15.655 7572.502
+ }
+ SLAVE_Maitre_Kazzy_City_Centre_De_Kazzy_R200 {
+  coords 1719.12 15.656 7649.483
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R150_21 {
+  coords 1769.415 15.656 7788.928
+ }
+ ZONE_CQB_R100_22 {
+  coords 1653.818 15.657 7719.531
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R150_25 {
+  coords 1670.752 15.657 7835.443
+ }
+ ZONE_MINE_CQB_IED_PATROUILLE_R150_24 {
+  coords 1574.063 15.655 7787.153
+ }
+ SLAVE_Maitre_Base_De_Alnajm_Planque_Qadim_R150 {
+  coords 1209.828 1.375 6654.909
+ }
 }
-GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Fuel_Port_De_Podjari_R100 : "{3030A7ADD55E5E6D}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_FuelStorage_S_FR_01.et" {
- coords 8198.561 1.375 801.41
- angles 0 -13.758 0
+$grp GenericEntity : "{3030A7ADD55E5E6D}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_FuelStorage_S_FR_01.et" {
+ SLAVE_Maitre_Jabal_Al_Harib_Fuel_Port_De_Podjari_R100 {
+  coords 8198.561 1.375 801.41
+  angles 0 -13.758 0
+ }
+ SLAVE_Maitre_Aeroport_De_Dula_Fuel_Al_Pepeya_R300 {
+  coords 5670.129 1.437 4137.728
+  angles 0 124.259 0
+ }
+ SLAVE_Maitre_Chaddy_Fuel_Depot_Essence_De_Chaddy_R150 {
+  coords 3230.87 6 2164.348
+  angles 0 171.24 0
+ }
 }
 SCR_LoadoutManager : "{58FBD035E53D95C1}Prefabs/MP/Campaign/CampaignLoadoutManager.et" {
  coords 38 0 20
@@ -410,20 +602,57 @@ SCR_LoadoutManager : "{58FBD035E53D95C1}Prefabs/MP/Campaign/CampaignLoadoutManag
    m_sLoadoutResource "{A13D4A0200050005}Prefabs/Characters/HAM/Character_13RDPA_Sierra.et"
    m_sAffiliatedFaction "FR"
   }
-  SCR_PlayerArsenalLoadout "{B7E4C19A2D80F357}" {
-   m_sLoadoutName "Arsenal"
-   m_sLoadoutResource "{B7E4C19A2D80F361}Prefabs/Characters/HAM/Character_13RDPA_Rifleman.et"
-   m_sAffiliatedFaction "FR"
+ }
+}
+SCR_DestructibleBuildingEntity Ville_De_Irajb_Decors : "{60BB233BE20C1968}PresetsBuild/Town/BT3.et" {
+ coords 1316.867 1.373 5587.22
+ angles 0 171.732 0
+ {
+  SCR_DestructibleBuildingEntity : "{4BB37893C17D0D1F}PresetsBuild/Town/BT9.et" {
+   coords -31.109 0.002 2.449
+   angles 0 177.304 0
   }
  }
 }
-GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Camp_Camp_De_Mahba_R100 : "{61366D745E1DA797}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatLarge/E_LivingArea_L_Conflict_FR_01.et" {
- coords 7108.878 1.567 4306.723
- angles -1.788 0.056 -1.791
+$grp GenericEntity : "{61366D745E1DA797}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatLarge/E_LivingArea_L_Conflict_FR_01.et" {
+ SLAVE_Maitre_Jabal_Al_Harib_Camp_Camp_De_Mahba_R100 {
+  coords 7108.878 1.567 4306.723
+  angles -1.788 0.056 -1.791
+ }
+ SLAVE_Maitre_Ziggi_Camp_Mikhoon_R150 {
+  coords 7487.685 15.656 8009.893
+  angles 0 -15.344 0
+ }
 }
-GenericEntity SLAVE_Maitre_Jabal_Al_Harib_RP_Depot_De_Podjari_R250 : "{7178DA7410FD44E1}Prefabs/HAM/Zones/HAM_Deposit.et" {
- coords 8483.939 1.374 1332.729
- angles 0 115.491 0
+$grp GenericEntity : "{7178DA7410FD44E1}Prefabs/HAM/Zones/HAM_Deposit.et" {
+ SLAVE_Maitre_Jabal_Al_Harib_RP_Depot_De_Podjari_R250 {
+  coords 8483.939 1.374 1332.729
+  angles 0 115.491 0
+ }
+ SLAVE_Maitre_Aeroport_De_Dula_RP_Depot_De_Dula_R250 {
+  coords 5438.658 1.375 2207.016
+  angles 0 -124.649 0
+ }
+ SLAVE_Maitre_Chaddy_RP_Port_De_Chaddy_R300 {
+  coords 2213.728 9.594 1181.783
+  angles 0 -172.373 0
+ }
+ SLAVE_Maitre_Ziggi_RP_Entrepot_Nord_Stally_R300 {
+  coords 8219.766 15.656 7210.602
+  angles 0 -104.059 0
+ }
+ SLAVE_Maitre_Chakka_RP_Entrepot_de_Madinat_R200 {
+  coords 4983.708 15.656 6367.61
+  angles 0 80.56 0
+ }
+ SLAVE_Maitre_Base_De_Alnajm_RP_Depot_De_Charba_R300 {
+  coords 4047.472 1.375 4003.241
+  angles 0 99.565 0
+ }
+ SLAVE_Maitre_Base_De_Alnajm_RP_Depot_Port_De_Qahib_R200 {
+  coords 791.59 1.375 6860.067
+  angles 0 107.562 0
+ }
 }
 $grp GenericEntity : "{7E42BC76C7DD77DA}Prefabs/HAM/Bases/HAM_HQBase.et" {
  QG_Joueurs {
@@ -473,14 +702,170 @@ $grp GenericEntity : "{7E42BC76C7DD77DA}Prefabs/HAM/Bases/HAM_HQBase.et" {
  }
 }
 $grp GenericEntity : "{A45BE40E7B56D10F}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_Headquarters_S_Conflict_MEI_01.et" {
- QG_ENNEMIE {
-  coords 1596.647 15.498 7863.509
-  angles 0 125.063 0
- }
- MASTER_City_Maitre_Jabal_Al_Harib_R500 {
+ MASTER_City_Maitre_Jabal_Al_Harib_R500_Voisin_QG_Joueurs {
   coords 5941.904 133.109 2553
  }
+ MASTER_Base_Maitre_Aeroport_De_Dula_R500_Voisin_Jabal_Al_Harib {
+  coords 4015.053 6 2192.671
+  angles 0 -17.928 0
+  {
+   GenericEntity : "{0926A3CBA48C2B5B}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_VehicleMaintenance_S_FR_01.et" {
+    coords -14.994 0 126.566
+    angles 0 85.199 0
+   }
+   SCR_DestructibleBuildingEntity : "{125CF206731B064B}Prefabs/HAM/Props/HAM_RampVehicle.et" {
+    coords -17.546 0 114.848
+    angles 0 84.966 0
+   }
+   GenericEntity : "{6E3BD834525B68D1}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatMedium/E_VehicleMaintenance_M_FR_01.et" {
+    coords -21.463 -0.001 96.012
+    angles 0 82.419 0
+   }
+  }
+ }
+ MASTER_City_Maitre_Chaddy_R150_Voisin_Aeroport_De_Dula {
+  coords 2922.672 6 1126.55
+  angles 0 0.925 0
+ }
+ MASTER_City_Maitre_Ziggi_R300_Voisin_QG_Joueurs {
+  coords 9205.957 79.345 9464.942
+  angles 0 -132.907 0
+ }
+ MASTER_Base_Maitre_Chakka_R500_Voisin_Ziggi {
+  coords 4532.082 217.75 9624.6
+  angles 0 -8.683 0
+  {
+   GenericEntity : "{0926A3CBA48C2B5B}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_VehicleMaintenance_S_FR_01.et" {
+    coords -20.318 0 -6.628
+    angles 0 36.884 0
+   }
+   $grp SCR_DestructibleBuildingEntity : "{125CF206731B064B}Prefabs/HAM/Props/HAM_RampVehicle.et" {
+    {
+     coords -14.281 0 -12.478
+     angles 0 17.545 0
+    }
+    {
+     coords 11.895 -0.047 64.931
+     angles 0 166.555 0
+    }
+   }
+   GenericEntity : "{6E3BD834525B68D1}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatMedium/E_VehicleMaintenance_M_FR_01.et" {
+    coords -2.862 0.793 52.711
+    angles 0 165.132 0
+   }
+  }
+ }
+ MASTER_Base_Maitre_Base_De_Alnajm_R400_Voisin_Chakka {
+  coords 2514.131 1.312 4580.441
+  angles 0 64.792 0
+  {
+   GenericEntity : "{0926A3CBA48C2B5B}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_VehicleMaintenance_S_FR_01.et" {
+    coords -37.011 0.001 62.851
+    angles 0 176.377 0
+   }
+   $grp SCR_DestructibleBuildingEntity : "{125CF206731B064B}Prefabs/HAM/Props/HAM_RampVehicle.et" {
+    {
+     coords 34.722 0.001 31.693
+     angles 0 -92.019 0
+    }
+    {
+     coords -54.778 0.001 67.452
+     angles 0 166.555 0
+    }
+   }
+   GenericEntity : "{6E3BD834525B68D1}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatMedium/E_VehicleMaintenance_M_FR_01.et" {
+    coords 26.506 0.001 44.976
+    angles 0 -96.522 0
+   }
+  }
+ }
+ MASTER_Planque_Maitre_Kazzy_R150_Voisin_Base_De_Alnajm {
+  coords 1597.554 15.656 7862.827
+  angles 0 124.505 0
+ }
 }
-GenericEntity SLAVE_Maitre_Jabal_Al_Harib_Radio_Qaryat_R300 : "{E31478564366ED2D}PrefabsEditable/Auto/Props/Military/Compositions/MEI/E_Antenna_01_MEI.et" {
- coords 7373.86 2.028 1658.101
+$grp GenericEntity : "{AAC619C632C0B6A9}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_Antenna_S_FR_01.et" {
+ SLAVE_Maitre_Aeroport_De_Dula_Radio_Kurya_R300 {
+  coords 5301.866 1.376 1975.717
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Jabal_Al_Harib_Radio_Qaryat_R300 {
+  coords 7370.656 1.982 1659.599
+ }
+ SLAVE_Maitre_Chaddy_Radio_Chaddy_Sud_R200 {
+  coords 3430.537 6 1562.299
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Ziggi_Radio_Satlly_Ouest_R300 {
+  coords 7568.397 15.657 6881.4
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Ziggi_Radio_Muzdawij_Est_R200 {
+  coords 9837.243 73.345 6948.686
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Chakka_Radio_Hubut_R400 {
+  coords 5519.697 79.312 9546.049
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Chakka_Radio_Madinat_Sud_R200 {
+  coords 4789.198 15.656 7023.331
+  angles 0 61.953 0
+ }
+ Relais {
+  coords 8922.652 94.152 6167.979
+  {
+   $grp GenericEntity : "{AAC619C632C0B6A9}PrefabsEditable/Auto/Compositions/Slotted/SlotFlatSmall/E_Antenna_S_FR_01.et" {
+    {
+     coords -3276.583 187.096 -650.273
+    }
+    {
+     coords -2375.671 -32.366 2266.721
+    }
+    {
+     coords -3190.342 -25.441 1618.829
+    }
+    {
+     coords -652.76 -51.753 -1464.613
+    }
+    {
+     coords -6942.041 19.648 286.437
+    }
+    {
+     coords -6831.23 -54.907 -1063.905
+    }
+    {
+     coords -7530.61 -19.323 -1727.614
+    }
+    {
+     coords -5445.401 11.515 -327.589
+    }
+    {
+     coords -5763.257 16.352 1588.753
+    }
+    {
+     coords -7206.271 165.016 3248.124
+    }
+    {
+     coords -6169.844 -57.374 -3086.855
+    }
+    {
+     coords -5208.599 -45.771 -2713.747
+    }
+    {
+     coords -3579.884 -36.264 -2692.059
+    }
+    {
+     coords -2054.838 -31.549 -2368.206
+    }
+   }
+  }
+ }
+ SLAVE_Maitre_Base_De_Alnajm_Radio_Camp_Radio_De_Alnajm_R400 {
+  coords 3615.721 33.906 5390.553
+  angles 0 61.953 0
+ }
+ SLAVE_Maitre_Kazzy_Radio_Kazzy_Sud_R150 {
+  coords 1927.148 15.656 7641.268
+ }
 }

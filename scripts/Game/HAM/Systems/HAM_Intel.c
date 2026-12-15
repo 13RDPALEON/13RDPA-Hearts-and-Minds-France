@@ -96,6 +96,7 @@ class HAM_Intel
 	//------------------------------------------------------------------------------------------------
 	static void ResetSession()
 	{
+		HAM_CivilianPanic.ResetSession();
 		s_aStates = null;
 		s_aBodyActions = null;
 		s_aBodyActionTimes = null;
@@ -185,6 +186,37 @@ class HAM_Intel
 
 		TickRoadHails(bodies);
 		SweepMineFavors();
+		HAM_CivilianPanic.Tick();
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Corps civils encore suivis (vagues + états cellule).
+	static void GatherCivilians(notnull array<IEntity> outCivilians)
+	{
+		if (!s_aStates)
+			return;
+
+		foreach (HAM_IntelCellState state : s_aStates)
+		{
+			if (!state || !state.m_aCivilians)
+				continue;
+
+			foreach (IEntity civilian : state.m_aCivilians)
+			{
+				if (!civilian || HAM_Util.IsDead(civilian))
+					continue;
+
+				if (outCivilians.Find(civilian) < 0)
+					outCivilians.Insert(civilian);
+			}
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Civil retenu pour parler / rapporter : pas de panique ni de reprise de patrouille forcée.
+	static bool IsCivilianHeld(IEntity civilian)
+	{
+		return CivilianStays(civilian);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -745,6 +777,9 @@ class HAM_Intel
 	protected static void OrderCivilianGroup(HAM_CivilianWave wave, SCR_AIGroup group)
 	{
 		if (!wave || !group)
+			return;
+
+		if (HAM_CivilianPanic.IsBusyGroup(group))
 			return;
 
 		WakeCivilianGroup(group);
@@ -2886,6 +2921,7 @@ class HAM_Intel
 		if (!civilian)
 			return;
 
+		HAM_CivilianPanic.ReleaseForTalk(civilian);
 		FreezeForTalk(civilian);
 		if (!s_aStay)
 			s_aStay = {};

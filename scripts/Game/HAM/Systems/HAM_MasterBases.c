@@ -298,7 +298,7 @@ class HAM_MasterBases
 		if (prefab.Contains("RampVehicle_"))
 			return true;
 
-		if (prefab.Contains("Antenna_S_US") || prefab.Contains("Antenna_01"))
+		if (prefab.Contains("Antenna_S_FR") || prefab.Contains("Antenna_S_US") || prefab.Contains("Antenna_01"))
 			return true;
 
 		if (prefab.Contains("HAM_MasterBase"))
@@ -1322,7 +1322,7 @@ class HAM_MasterBases
 	protected static bool s_bRadioRetry;
 
 	//------------------------------------------------------------------------------------------------
-	//! L'antenne du calque (Antenna_S_US) entre dans la couverture, comme une antenne construite.
+	//! L'antenne du calque (E_Antenna_S_FR_01) entre dans la couverture, comme une antenne construite.
 	protected static void HookSlaveRadio(HAM_Point slave)
 	{
 		if (!slave || !slave.m_Def)
@@ -1436,6 +1436,7 @@ class HAM_MasterBases
 			IEntity node = RadioNode(ent);
 			if (node)
 			{
+				node = AntennaCompositionRoot(node);
 				float distSq = vector.DistanceSqXZ(HAM_Util.WorldOrigin(node), pos);
 				if (!best || distSq < bestSq)
 				{
@@ -1449,10 +1450,11 @@ class HAM_MasterBases
 			if (!PrefabHasAntenna(ent))
 				continue;
 
-			float placedSq = vector.DistanceSqXZ(HAM_Util.WorldOrigin(ent), pos);
+			IEntity placed = AntennaCompositionRoot(ent);
+			float placedSq = vector.DistanceSqXZ(HAM_Util.WorldOrigin(placed), pos);
 			if (!antenna || placedSq < antennaSq)
 			{
-				antenna = ent;
+				antenna = placed;
 				antennaSq = placedSq;
 			}
 		}
@@ -1464,6 +1466,25 @@ class HAM_MasterBases
 			return antenna;
 
 		return null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Remonte au root E_Antenna_S_FR / Antenna_S_* : SetEntityFaction doit toucher le camp du parent.
+	protected static IEntity AntennaCompositionRoot(IEntity ent)
+	{
+		if (!ent)
+			return null;
+
+		IEntity cur = ent;
+		while (cur)
+		{
+			if (PrefabIsAntennaComposition(cur))
+				return cur;
+
+			cur = cur.GetParent();
+		}
+
+		return ent;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -1508,13 +1529,26 @@ class HAM_MasterBases
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static bool PrefabHasAntenna(IEntity ent)
+	protected static bool PrefabIsAntennaComposition(IEntity ent)
 	{
 		if (!ent || !ent.GetPrefabData())
 			return false;
 
 		string name = ent.GetPrefabData().GetPrefabName();
-		return name.Contains("Antenna_S_US") || name.Contains("Antenna_01");
+		return name.Contains("Antenna_S_FR") || name.Contains("Antenna_S_US") || name.Contains("Antenna_S_USSR") || name.Contains("Antenna_S_FIA");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool PrefabHasAntenna(IEntity ent)
+	{
+		if (!ent || !ent.GetPrefabData())
+			return false;
+
+		if (PrefabIsAntennaComposition(ent))
+			return true;
+
+		string name = ent.GetPrefabData().GetPrefabName();
+		return name.Contains("Antenna_01");
 	}
 
 	//------------------------------------------------------------------------------------------------

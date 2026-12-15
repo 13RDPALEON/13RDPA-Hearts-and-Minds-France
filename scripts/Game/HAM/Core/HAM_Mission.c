@@ -1979,6 +1979,7 @@ class HAM_Mission
 
 	//------------------------------------------------------------------------------------------------
 	//! Cellule ennemie collée au QG ou à une cellule entière aux joueurs.
+	//! QG ennemi : tous ses voisins (Kazzy + Chaddy) doivent être entiers — pas un seul des deux.
 	static bool IsFront(HAM_Cell cell)
 	{
 		if (!cell || cell.IsComplete())
@@ -1986,6 +1987,24 @@ class HAM_Mission
 
 		if (cell.m_bTouchesHq)
 			return true;
+
+		if (cell.m_bEnemyHq)
+		{
+			if (!cell.m_aNeighbors || cell.m_aNeighbors.IsEmpty())
+				return false;
+
+			foreach (string neighborName : cell.m_aNeighbors)
+			{
+				if (neighborName == HQ_NAME)
+					continue;
+
+				HAM_Cell neighbor = FindCell(neighborName);
+				if (!neighbor || !neighbor.IsComplete())
+					return false;
+			}
+
+			return true;
+		}
 
 		foreach (string neighborName : cell.m_aNeighbors)
 		{

@@ -84,7 +84,7 @@ class HAM_Units
 
 	// Engins
 	static const ResourceName MINE_AT = "{49FFE8F373F55960}Prefabs/Weapons/Explosives/Mine_M15AT/Mine_M15AT.et";
-	static const ResourceName IED_ZONE = "{0B342F48EDE81A44}Prefabs/Ied_Zone.et";
+	static const ResourceName IED_ZONE = "{0B342F48EDE81A44}Prefabs/HAM/Zones/Ied_Zone.et";
 	static const ResourceName MINE_AP = "{E4C9F0A4090CFE4D}Prefabs/Weapons/Explosives/Mine_M14/Mine_M14.et";
 	static const ResourceName MINE_FLAG = "{EC13D4E934B2ADD8}Prefabs/Items/Demining/MineFlags/MineFlag_US.et";
 	static const ResourceName IED_COVER = "{C915675AA727A922}Prefabs/HAM/Props/IED/HAM_IED_TirePile_01_medium.et";
@@ -92,8 +92,7 @@ class HAM_Units
 	static ref array<ResourceName> s_aIedProps;
 
 	// Objets des missions secondaires
-	// Tour de mission. Le prefab éditeur vanilla n'a pas de zone de dégâts, et la base
-	// de jeu cherche des colliders FireGeo absents du mesh : une charge ne la touche pas.
+	// Hérite TransmitterTower_01_small (mesh + FireGeo). Ne pas redéfinir MeshObject.
 	static const ResourceName MISSION_TOWER = "{A651D9004CC1D401}Prefabs/HAM/Missions/HAM_MissionTower.et";
 	static const ResourceName MISSION_CACHE = "{29F2FAA1F49B7E20}Prefabs/HAM/Missions/HAM_Cache.et";
 	static const ResourceName MISSION_CHECKPOINT = "{BCC530FBA5CEAFE4}PrefabsEditable/Auto/Props/Military/Compositions/MEI/E_BuildingService_MEI.et";

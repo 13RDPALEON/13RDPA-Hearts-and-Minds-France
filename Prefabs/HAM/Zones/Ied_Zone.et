@@ -1,6 +1,11 @@
 GenericEntity {
  ID "6AC962A77236C4F0"
- coords 2804.234 24.42 5013.762
+ coords 0 0 0
+ components {
+  RplComponent "{0B342F48EDE81A45}" {
+   Enabled 1
+  }
+ }
  {
   GenericEntity : "{0712799E7E8A0D56}Prefabs/Props/Industrial/GasTank_02_rusty.et" {
    ID "6AC962A772394E0D"

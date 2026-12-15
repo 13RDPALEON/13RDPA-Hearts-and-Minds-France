@@ -40,6 +40,7 @@ class HAM_SideMissions
 {
 	static const int KIND_COUNT = 6;
 	static const float CONTACT_RADIUS = 400;
+	protected static const float SITE_RADIUS = 160;
 	protected static const string TASK_MARK = "HAM_TASK";
 	protected static const ResourceName TASK_PREFAB = "{CF6A2A13DF7B1018}Prefabs/Tasks/ExtendedTask.et";
 	protected static ref array<IEntity> s_aSweep;
@@ -859,9 +860,15 @@ class HAM_SideMissions
 	{
 		vector roadPoint;
 		bool found = false;
-		for (int attempt = 0; attempt < 8 && !found; attempt++)
+		for (int attempt = 0; attempt < 12 && !found; attempt++)
 		{
-			found = HAM_Util.RoadPoint(HAM_Util.RandomAround(mission.m_vZone, 150, 600), 120, roadPoint);
+			if (!HAM_Util.RoadPoint(HAM_Util.RandomAround(mission.m_vZone, 20, SITE_RADIUS), 80, roadPoint))
+				continue;
+
+			if (vector.DistanceXZ(roadPoint, mission.m_vZone) > SITE_RADIUS + 40)
+				continue;
+
+			found = true;
 		}
 
 		if (!found)
@@ -1053,15 +1060,34 @@ class HAM_SideMissions
 	protected static vector IndoorSpot(vector center)
 	{
 		array<SCR_DestructibleBuildingEntity> buildings = {};
-		HAM_Interior.CollectBuildings(center, 400, buildings);
-		for (int attempt = 0; attempt < 8 && !buildings.IsEmpty(); attempt++)
+		HAM_Interior.CollectBuildings(center, SITE_RADIUS, buildings);
+
+		array<SCR_DestructibleBuildingEntity> near = {};
+		foreach (SCR_DestructibleBuildingEntity house : buildings)
 		{
-			vector spot;
-			if (HAM_Interior.FindSpot(buildings.GetRandomElement(), null, spot) && !HAM_Util.IsWater(spot))
-				return spot;
+			if (!house)
+				continue;
+
+			if (vector.DistanceXZ(house.GetOrigin(), center) > SITE_RADIUS)
+				continue;
+
+			near.Insert(house);
 		}
 
-		return PickSpot(center, 400);
+		for (int attempt = 0; attempt < 12 && !near.IsEmpty(); attempt++)
+		{
+			vector spot;
+			SCR_DestructibleBuildingEntity house = near.GetRandomElement();
+			if (!HAM_Interior.FindSpot(house, null, spot) || HAM_Util.IsWater(spot))
+				continue;
+
+			if (vector.DistanceXZ(spot, center) > SITE_RADIUS)
+				continue;
+
+			return spot;
+		}
+
+		return PickSpot(center, 120);
 	}
 
 	//------------------------------------------------------------------------------------------------

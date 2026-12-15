@@ -1,5 +1,21 @@
 # 13RDPA Hearts and Minds France
 
+## 1.2.1
+
+### Carte
+- Carte France complète : 7 cellules, 49 esclaves, lignes mines / CQB / IED / patrouille.
+- Deux branches (Jabal→Dula→Chaddy et Ziggi→Chakka→Alnajm→Kazzy→QG ennemi).
+- QG ennemi capturable seulement si Kazzy **et** Chaddy sont entièrement pris.
+
+### Radios / missions
+- Antennes esclaves `E_Antenna_S_FR_01` : bascule de camp à la capture / recapture.
+- Décor mission IED (`Ied_Zone`) corrigé (chemin + Rpl).
+- Tour de mission : mesh TransmitterTower restauré.
+- Otage / checkpoint : objectifs limités ~160 m autour du centre de zone.
+
+### Civils
+- Réaction au combat : fuite en sprint ou pose de peur (anims Bon).
+
 ## 1.2.0
 
 ### Stabilité serveur
