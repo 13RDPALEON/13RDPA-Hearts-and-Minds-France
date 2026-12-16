@@ -210,7 +210,7 @@ class HAM_Settings
 	// missions secondaires
 	int m_iMissionRewardSupplies = 400;
 	float m_fMissionRewardResource = 80;
-	float m_fMissionTimeoutMinutes = 60;
+	float m_fMissionTimeoutMinutes = 120;
 	int m_iMissionGroupUnits = 6;
 
 	//------------------------------------------------------------------------------------------------
@@ -638,6 +638,7 @@ class HAM_Settings
 			m_iMissionCacheRep = RI(ctx, "cacheRep", m_iMissionCacheRep);
 			m_iMissionIedRep = RI(ctx, "iedRep", m_iMissionIedRep);
 			m_iMissionIedMen = RI(ctx, "iedMen", m_iMissionIedMen);
+			m_fMissionTimeoutMinutes = RF(ctx, "timeoutMinutes", m_fMissionTimeoutMinutes);
 			ctx.EndObject();
 		}
 
@@ -1003,7 +1004,8 @@ class HAM_Settings
 		lines.Insert("    \"cacheSupplies\": " + m_iMissionCacheSupplies.ToString() + ",");
 		lines.Insert("    \"cacheRep\": " + m_iMissionCacheRep.ToString() + ",");
 		lines.Insert("    \"iedRep\": " + m_iMissionIedRep.ToString() + ",");
-		lines.Insert("    \"iedMen\": " + m_iMissionIedMen.ToString());
+		lines.Insert("    \"iedMen\": " + m_iMissionIedMen.ToString() + ",");
+		lines.Insert("    \"timeoutMinutes\": " + N(m_fMissionTimeoutMinutes));
 		lines.Insert("  },");
 		lines.Insert("");
 		lines.Insert("  \"intel\": {");

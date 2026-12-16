@@ -450,6 +450,10 @@ modded class SCR_UniversalInventoryStorageComponent
 		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(this))
 			return super.CanStoreItem(item, slotID);
 
+		// Ne pas retoucher volume/poids de la caisse ACE : casse drag/drop / raccourcis en multi.
+		if (item && ACE_Medical_MedicalKitInventoryStorageComponent.Cast(item.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
+			return super.CanStoreItem(item, slotID);
+
 		HAM_PrepareIncoming(item);
 		if (m_bTRNTrunkClosed)
 			return false;
@@ -462,6 +466,9 @@ modded class SCR_UniversalInventoryStorageComponent
 		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(this))
 			return super.CanReplaceItem(nextItem, slotID);
 
+		if (nextItem && ACE_Medical_MedicalKitInventoryStorageComponent.Cast(nextItem.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
+			return super.CanReplaceItem(nextItem, slotID);
+
 		HAM_PrepareIncoming(nextItem);
 		if (m_bTRNTrunkClosed)
 			return false;
@@ -471,13 +478,17 @@ modded class SCR_UniversalInventoryStorageComponent
 
 	override void OnAddedToSlot(IEntity item, int slotID)
 	{
-		HAM_PrepareIncoming(item);
+		if (!item || !ACE_Medical_MedicalKitInventoryStorageComponent.Cast(item.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
+			HAM_PrepareIncoming(item);
+
 		super.OnAddedToSlot(item, slotID);
 	}
 
 	override void OnRemovedFromSlot(IEntity item, int slotID)
 	{
-		HAM_ResetItemVolume(item);
+		if (!item || !ACE_Medical_MedicalKitInventoryStorageComponent.Cast(item.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
+			HAM_ResetItemVolume(item);
+
 		super.OnRemovedFromSlot(item, slotID);
 	}
 }
@@ -490,6 +501,9 @@ modded class SCR_InventoryStorageManagerComponent
 			return false;
 
 		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(storage))
+			return super.CanInsertItemInActualStorage(item, storage, slotID);
+
+		if (ACE_Medical_MedicalKitInventoryStorageComponent.Cast(item.FindComponent(ACE_Medical_MedicalKitInventoryStorageComponent)))
 			return super.CanInsertItemInActualStorage(item, storage, slotID);
 
 		SCR_UniversalInventoryStorageComponent bag = SCR_UniversalInventoryStorageComponent.Cast(storage);

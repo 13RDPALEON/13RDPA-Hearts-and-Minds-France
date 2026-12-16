@@ -1548,7 +1548,7 @@ class HAM_MasterBases
 			return true;
 
 		string name = ent.GetPrefabData().GetPrefabName();
-		return name.Contains("Antenna_01");
+		return name.Contains("Antenna_01") || name.Contains("TransmitterTower");
 	}
 
 	//------------------------------------------------------------------------------------------------

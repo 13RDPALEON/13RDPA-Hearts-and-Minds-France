@@ -121,6 +121,7 @@ class HAM_RadioLink
 
 	static void Apply(IEntity antenna)
 	{
+		RememberAntenna(antenna);
 		ApplyAttempt(antenna, 0);
 	}
 
@@ -131,6 +132,23 @@ class HAM_RadioLink
 		if (!antenna)
 			return;
 
+		IEntity root = antenna;
+		IEntity parent = antenna.GetParent();
+		int guard = 0;
+		while (parent && guard < 6)
+		{
+			string pname;
+			if (parent.GetPrefabData())
+				pname = parent.GetPrefabData().GetPrefabName();
+
+			if (pname.Contains("Antenna_S_") || pname.Contains("Antenna_01") || pname.Contains("TransmitterTower"))
+				root = parent;
+
+			parent = parent.GetParent();
+			guard++;
+		}
+
+		antenna = root;
 		if (!s_aWorldRadios)
 			s_aWorldRadios = {};
 
@@ -168,6 +186,7 @@ class HAM_RadioLink
 			return;
 		}
 
+		RememberAntenna(antenna);
 		if (s_aLinked && s_aLinked.Contains(antenna))
 			return;
 
@@ -183,6 +202,7 @@ class HAM_RadioLink
 		ForceAntennaRange(antenna, range);
 		float current = BaseRange(base);
 		bool atBase = dist <= base.GetRadius() + 40;
+		// Hors couverture actuelle : on garde l'antenne en mémoire pour RefreshWorldRadios.
 		if (!atBase && dist > current + 40)
 			return;
 
@@ -819,6 +839,7 @@ modded class SCR_AntennaServicePointComponent
 		if (!Replication.IsServer() || !owner || !GetGame() || !GetGame().GetCallqueue())
 			return;
 
+		HAM_RadioLink.RememberAntenna(owner);
 		GetGame().GetCallqueue().CallLater(HAM_RadioLink.Apply, 2000, false, owner);
 	}
 }
@@ -979,6 +1000,49 @@ modded class SCR_CoverageRadioComponent
 			return;
 
 		super.OnPostInit(owner);
+		HAM_QueueMapAntenna(owner);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Antennes carte / GM sans service point dédié : mémorisées pour devenir des relais.
+	protected void HAM_QueueMapAntenna(IEntity owner)
+	{
+		if (!Replication.IsServer() || !owner || !HAM_LooksLikeMapAntenna(owner))
+			return;
+
+		HAM_RadioLink.RememberAntenna(owner);
+		if (GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().CallLater(HAM_RadioLink.Apply, 2500, false, owner);
+	}
+
+	protected bool HAM_LooksLikeMapAntenna(IEntity owner)
+	{
+		if (!owner || !owner.GetPrefabData())
+			return false;
+
+		string name = owner.GetPrefabData().GetPrefabName();
+		if (name.Contains("HAM_RadioRelay"))
+			return false;
+
+		if (name.Contains("Antenna_S_") || name.Contains("Antenna_01") || name.Contains("TransmitterTower"))
+			return true;
+
+		IEntity parent = owner.GetParent();
+		int guard = 0;
+		while (parent && guard < 6)
+		{
+			if (parent.GetPrefabData())
+			{
+				string pname = parent.GetPrefabData().GetPrefabName();
+				if (pname.Contains("Antenna_S_") || pname.Contains("Antenna_01") || pname.Contains("TransmitterTower"))
+					return true;
+			}
+
+			parent = parent.GetParent();
+			guard++;
+		}
+
+		return owner.FindComponent(SCR_AntennaServicePointComponent) != null;
 	}
 
 	override void OnDelete(IEntity owner)

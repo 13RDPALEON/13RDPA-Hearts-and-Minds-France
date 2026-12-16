@@ -1085,6 +1085,21 @@ class HAM_Intel
 		SCR_AICombatComponent combat = SCR_AICombatComponent.Cast(civilian.FindComponent(SCR_AICombatComponent));
 		if (combat)
 			combat.SetPerceptionFactor(0);
+
+		// ThreatSystem peut arriver après le premier spawn : on réapplique une fois calme.
+		if (GetGame() && GetGame().GetCallqueue())
+			GetGame().GetCallqueue().CallLater(SetCivilianCalmPerception, 1500, false, civilian);
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static void SetCivilianCalmPerception(IEntity civilian)
+	{
+		if (!civilian)
+			return;
+
+		SCR_AICombatComponent combat = SCR_AICombatComponent.Cast(civilian.FindComponent(SCR_AICombatComponent));
+		if (combat)
+			combat.SetPerceptionFactor(0);
 	}
 
 	//------------------------------------------------------------------------------------------------

@@ -42,6 +42,20 @@ modded class SCR_AICombatComponent : ScriptComponent
 
     protected bool m_bTRN_SkillApplied;
 
+	//------------------------------------------------------------------------------------------------
+	//! Vanilla déréférence m_Utility.m_ThreatSystem sans garde → VME au spawn civil (boot H&M).
+	override void SetPerceptionFactor(float value)
+	{
+		if (value < 0)
+			value = 0;
+
+		m_fPerceptionFactor = value;
+		if (!m_Utility || !m_Utility.m_ThreatSystem || !m_Perception)
+			return;
+
+		UpdatePerceptionFactor(m_Perception, m_Utility.m_ThreatSystem);
+	}
+
     static void HAM_ApplySettingsToAllAgents()
     {
         AIWorld aiWorld = GetGame().GetAIWorld();

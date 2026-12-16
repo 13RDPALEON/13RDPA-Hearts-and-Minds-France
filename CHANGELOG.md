@@ -1,5 +1,26 @@
 # 13RDPA Hearts and Minds France
 
+## 1.2.2
+
+### Missions
+- Durée des missions : **60 → 120 minutes** (défaut + profil serveur).
+
+### Radios
+- Antennes hors portée : mémorisées et réessayées (plus de « radio carte » qui ne devient jamais relais).
+
+### Véhicules ennemis
+- Embarquement sol aligné sur l’hélico : siège immédiat, timeout 90 s, véhicule conservé si l’équipage rate.
+- `DropUnseated` limité à l’air (ne coupe plus l’équipage des blindés avant `FinishCrew`).
+- Compteur de patrouilles : véhicule gardé même sans équipage (évite le spam de respawn).
+- RegisterEnemy plus tôt : moins de purge « Ennemis hors mission » pendant l’embarquement.
+
+### Médical
+- Caisse médicale ACE : plus de mutation de volume à l’arrivée dans l’inventaire (drag/drop/raccourci).
+
+### Stabilité
+- Garde NULL sur `m_ThreatSystem` / `SetPerceptionFactor` (VME civil au boot).
+- Civils : calm / perception retentés après spawn.
+
 ## 1.2.1
 
 ### Carte

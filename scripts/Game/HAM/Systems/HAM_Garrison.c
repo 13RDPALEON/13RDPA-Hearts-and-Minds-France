@@ -81,7 +81,8 @@ class HAM_Garrison
 	static const float CQB_MEDIUM_SPACE = 18;
 	static const float CQB_LARGE_SPACE = 40;
 	//! Délai pour monter dans un véhicule ennemi avant d'abandonner l'équipage.
-	static const float CREW_BOARD_SECONDS = 45;
+	//! Sol : 90 s. Après la purge fantômes dimanche, 45 s + équipage non encore RegisterEnemy → AbandonCrew delete le véhicule.
+	static const float CREW_BOARD_SECONDS = 90;
 	//! Mi-24 WCS : l'embarquement REAPER est lent ; 45 s coupait l'appareil puis un 2e spawn crashait le RPL.
 	static const float AIR_CREW_BOARD_SECONDS = 120;
 	//! Rayon de recherche des bâtiments CQB autour d'un point, comme autour d'une base du Conflit.
@@ -207,6 +208,7 @@ class HAM_Garrison
 
 	//------------------------------------------------------------------------------------------------
 	//! Efface les groupes / orphelins MEI que H&M ne suit pas. Les garnisons déjà inscrites restent.
+	//! Ne touche pas aux équipages en véhicule ni aux groupes posés au GM.
 	static int PurgeUntrackedEnemies()
 	{
 		if (!Replication.IsServer())
@@ -231,6 +233,10 @@ class HAM_Garrison
 				if (TrackedGroup(asGroup) || PlayerGroup(asGroup) || !EnemyGroup(asGroup))
 					continue;
 
+				// Équipages (GM ou script) : ne pas les effacer tant qu'ils sont à bord.
+				if (GroupInVehicle(asGroup))
+					continue;
+
 				if (dropGroups.Find(asGroup) < 0)
 					dropGroups.Insert(asGroup);
 				continue;
@@ -244,8 +250,11 @@ class HAM_Garrison
 			if (HAM_Util.FactionKey(body) != HAM_Units.ENEMY_FACTION)
 				continue;
 
+			if (BodyInVehicle(body))
+				continue;
+
 			SCR_AIGroup parent = SCR_AIGroup.Cast(agent.GetParentGroup());
-			if (parent && (TrackedGroup(parent) || PlayerGroup(parent)))
+			if (parent && (TrackedGroup(parent) || PlayerGroup(parent) || GroupInVehicle(parent)))
 				continue;
 
 			if (dropBodies.Find(body) < 0)
@@ -363,6 +372,39 @@ class HAM_Garrison
 				if (live && live.m_Group == group)
 					return true;
 			}
+		}
+
+		return false;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool BodyInVehicle(IEntity body)
+	{
+		if (!body)
+			return false;
+
+		SCR_CompartmentAccessComponent access = SCR_CompartmentAccessComponent.Cast(body.FindComponent(SCR_CompartmentAccessComponent));
+		if (!access)
+			return false;
+
+		return access.GetVehicle() != null;
+	}
+
+	//------------------------------------------------------------------------------------------------
+	protected static bool GroupInVehicle(SCR_AIGroup group)
+	{
+		if (!group)
+			return false;
+
+		array<AIAgent> members = {};
+		group.GetAgents(members);
+		foreach (AIAgent member : members)
+		{
+			if (!member)
+				continue;
+
+			if (BodyInVehicle(member.GetControlledEntity()))
+				return true;
 		}
 
 		return false;
@@ -1526,23 +1568,33 @@ class HAM_Garrison
 			}
 		}
 
-		if (!settings.m_bPatrolsEnabled || point.m_bZoneSpawned)
-			return;
-
-		point.m_bZoneSpawned = true;
 		float reach = Math.Max(point.Radius(), ZONE_PATROL_RADIUS);
-		int foot = settings.PatrolUnitsOf(point.m_Def);
-		for (int i = 0; i < foot; i++)
+		if (settings.m_bPatrolsEnabled && !point.m_bZoneSpawned)
 		{
-			HAM_SpawnStep step = new HAM_SpawnStep();
-			step.m_iKind = 5;
-			step.m_Point = point;
-			step.m_fRadius = reach;
-			EnqueueSpawn(step);
+			point.m_bZoneSpawned = true;
+			int foot = settings.PatrolUnitsOf(point.m_Def);
+			for (int i = 0; i < foot; i++)
+			{
+				HAM_SpawnStep step = new HAM_SpawnStep();
+				step.m_iKind = 5;
+				step.m_Point = point;
+				step.m_fRadius = reach;
+				EnqueueSpawn(step);
+			}
 		}
 
+		// Véhicules : on complète tant que la zone est active (pas un one-shot au premier passage).
 		int cars = settings.VehiclesOf(point.m_Def);
-		for (int v = 0; v < cars; v++)
+		int aliveCars = ActiveVehicles(point);
+		int missing = cars - aliveCars;
+		if (missing < 1 || ZoneVehicleWrecked(point))
+			return;
+
+		if (HAM_Util.Now() < point.m_fNextVehicle)
+			return;
+
+		point.m_fNextVehicle = HAM_Util.Now() + 45;
+		for (int v = 0; v < missing; v++)
 		{
 			HAM_SpawnStep step = new HAM_SpawnStep();
 			step.m_iKind = 4;
@@ -1655,7 +1707,7 @@ class HAM_Garrison
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected static const float VEHICLE_PLAYER_CLEAR = 400;
+	protected static const float VEHICLE_PLAYER_CLEAR = 220;
 	protected static const float HELD_PATROL_MARGIN = 25;
 	protected static const float VEHICLE_PATROL_GAP = 220;
 	protected static const float VEHICLE_IED_CLEAR = 50;
@@ -1810,7 +1862,7 @@ class HAM_Garrison
 
 		vector roadStart;
 		bool found = false;
-		// 400 m des joueurs. On cherche aussi dans la zone : les routes y sont, pas seulement dehors.
+		// Hors joueurs. On cherche aussi dans la zone : les routes y sont, pas seulement dehors.
 		float outer = reach + 700;
 		for (int attempt = 0; attempt < 40 && !found; attempt++)
 		{
@@ -1831,16 +1883,27 @@ class HAM_Garrison
 			return false;
 
 		array<vector> route = {};
+		ResourceName order = HAM_Units.WP_MOVE;
 		if (!HAM_Util.RoadDriveRoute(roadStart, route, 700, VEHICLE_IED_CLEAR))
-			return false;
+		{
+			// Pas de long trajet : on pose quand même le véhicule en garde près de la route.
+			route.Clear();
+			route.Insert(roadStart);
+			order = HAM_Units.WP_DEFEND;
+		}
+		else
+		{
+			roadStart = route[0];
+		}
 
-		roadStart = route[0];
-		Vehicle vehicle = SpawnCrewedVehicle(prefab, roadStart, Math.RandomFloat(0, 360), false, route, HAM_Units.WP_MOVE, 18, point.m_aVehicleCrews, true, ResourceName.Empty);
+		Vehicle vehicle = SpawnCrewedVehicle(prefab, roadStart, Math.RandomFloat(0, 360), false, route, order, 18, point.m_aVehicleCrews, true, ResourceName.Empty);
 		if (!vehicle)
 			return false;
 
 		point.m_aVehicles.Insert(vehicle);
-		HAM_Util.LogRoute(string.Format("WP militaire zone %1", point.m_Def.m_sName), route);
+		if (order == HAM_Units.WP_MOVE)
+			HAM_Util.LogRoute(string.Format("WP militaire zone %1", point.m_Def.m_sName), route);
+
 		HAM_Util.Info(string.Format("Véhicule en patrouille : %1, %2 (%3 sur la carte)", point.m_Def.m_sName, HAM_Util.PrefabFileName(prefab), s_iVehiclePatrols + 1));
 		return true;
 	}
@@ -1862,7 +1925,7 @@ class HAM_Garrison
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! Véhicules de la zone encore en état, avec un équipage vivant ou en cours de création.
+	//! Véhicules de la zone encore en état (équipage vivant, embarquement en cours, ou conservé après timeout).
 	protected static int ActiveVehicles(HAM_Point point)
 	{
 		int count = 0;
@@ -1878,19 +1941,8 @@ class HAM_Garrison
 			if (HAM_Util.IsDead(vehicle))
 				continue;
 
-			if (IsCrewPending(vehicle))
-			{
-				count++;
-				continue;
-			}
-
-			SCR_BaseCompartmentManagerComponent compartments = SCR_BaseCompartmentManagerComponent.Cast(vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
-			if (!compartments)
-				continue;
-
-			SCR_AIGroup crew = CrewGroup(compartments);
-			if (crew && HAM_Util.AliveCount(crew) > 0)
-				count++;
+			// Compte même sans équipage : sinon AbandonCrew « keep » → spam de respawn.
+			count++;
 		}
 
 		return count;
@@ -2842,6 +2894,14 @@ class HAM_Garrison
 			pending.m_iCrewSeats = BoardSeatCount(compartments);
 			if (civilCrew)
 				pending.m_iCrewSeats = 2;
+
+			// Avant FinishCrew : sinon PurgeUntrackedEnemies peut les effacer pendant l'embarquement.
+			if (enemy)
+			{
+				RegisterEnemy(crew);
+				if (extra)
+					RegisterEnemy(extra);
+			}
 		}
 		if (route)
 		{
@@ -2875,17 +2935,47 @@ class HAM_Garrison
 			if (HAM_Util.Now() - pending.m_fSince > boardLimit)
 			{
 				bool keepVehicle = false;
+				SCR_BaseCompartmentManagerComponent timeoutSeats = SCR_BaseCompartmentManagerComponent.Cast(pending.m_Vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
 				if (pending.m_bAir)
 				{
 					// Ne pas Delete le Mi-24 : un respawn immédiat sur 12 clients a crashé le serveur (AV RPL).
 					keepVehicle = true;
-					SCR_BaseCompartmentManagerComponent airSeats = SCR_BaseCompartmentManagerComponent.Cast(pending.m_Vehicle.FindComponent(SCR_BaseCompartmentManagerComponent));
-					if (airSeats && CrewSeated(airSeats) && pending.m_Crew)
+					if (timeoutSeats && CrewSeated(timeoutSeats) && pending.m_Crew)
 						FinishCrew(pending, true);
 					else
 						HAM_Util.Info("Patrouille hélicoptère : embarquement trop long, appareil conservé sans équipage");
 				}
-				else if (!pending.m_bEnemy && !pending.m_aInto)
+				else if (pending.m_bEnemy)
+				{
+					// Même esprit que l'hélico : ne plus Delete le véhicule sol (régression post-fix crash dimanche).
+					keepVehicle = true;
+					if (timeoutSeats && CrewSeated(timeoutSeats))
+					{
+						if (!pending.m_Crew)
+							pending.m_Crew = CrewGroup(timeoutSeats);
+
+						if (pending.m_Crew)
+							FinishCrew(pending, true);
+						else
+							HAM_Util.Info("Véhicule ennemi : embarquement trop long, véhicule conservé (équipage défaut)");
+					}
+					else
+					{
+						HAM_Util.Info("Véhicule ennemi : embarquement trop long, véhicule conservé sans équipage");
+						if (pending.m_Crew)
+						{
+							HAM_Util.DeleteGroup(pending.m_Crew);
+							pending.m_Crew = null;
+						}
+
+						if (pending.m_CrewExtra)
+						{
+							HAM_Util.DeleteGroup(pending.m_CrewExtra);
+							pending.m_CrewExtra = null;
+						}
+					}
+				}
+				else if (!pending.m_aInto)
 				{
 					keepVehicle = ReleaseUnseatedCivilians(pending);
 				}
@@ -2936,6 +3026,16 @@ class HAM_Garrison
 					SeatAgents(pending.m_Vehicle, compartments, pending.m_CrewExtra, 2, true);
 				}
 			}
+			else if (pending.m_bEnemy)
+			{
+				// Même embarquement immédiat que l'air : sinon purge fantômes / timeout → véhicule sol disparu.
+				if (pending.m_CrewExtra)
+					HAM_Util.KeepAwake(pending.m_CrewExtra);
+
+				SeatAgents(pending.m_Vehicle, compartments, pending.m_Crew, 0, true);
+				if (pending.m_CrewExtra)
+					SeatAgents(pending.m_Vehicle, compartments, pending.m_CrewExtra, 2, true);
+			}
 			else
 			{
 				if (pending.m_CrewExtra)
@@ -2944,7 +3044,8 @@ class HAM_Garrison
 				SeatGroups(pending.m_Vehicle, compartments, pending.m_Crew, pending.m_CrewExtra);
 			}
 
-			if (pending.m_iCrewSeats > 0)
+			// DropUnseated uniquement air : sur blindés sol ça coupait l'équipage avant FinishCrew (régression post-Mi24).
+			if (pending.m_bAir && pending.m_iCrewSeats > 0)
 				DropUnseated(pending.m_Crew, pending.m_CrewExtra, pending.m_iCrewSeats);
 
 			bool seated = CrewSeated(compartments);
@@ -3313,8 +3414,8 @@ class HAM_Garrison
 		if (!pending.m_Vehicle || HAM_Util.IsDead(pending.m_Vehicle) || HasPlayerOccupant(pending.m_Vehicle))
 			return;
 
-		// Hélico aérien : ne pas Delete ici (double spawn + flood RPL WCS).
-		if (pending.m_bAir)
+		// Hélico / ennemi sol : ne pas Delete (double spawn RPL hélico ; régression véhicules sol post-purge fantômes).
+		if (pending.m_bAir || pending.m_bEnemy)
 			return;
 
 		HAM_Util.Delete(pending.m_Vehicle);
